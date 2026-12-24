@@ -1,0 +1,18 @@
+# do $$ ... $$ 블록 안에 있으면 자동 허용하지 않을 패턴 (한 줄에 정규식 하나)
+# 블록 안의 insert / update / delete 는 자동 허용됩니다. 아래는 계속 물어봅니다.
+
+# 구조 변경 / 권한
+\b(drop|truncate|alter|create)\b
+\b(grant|revoke)\b
+\b(copy|call|language)\b
+
+# 서버 파일 접근
+\b(pg_read\w*|pg_ls\w*|pg_stat_file|lo_\w+)\b
+
+# 서버 제어
+\b(pg_terminate\w*|pg_cancel\w*|pg_reload\w*|pg_rotate\w*|pg_switch\w*)\b
+\b(pg_create\w*|pg_drop\w*|pg_logical\w*|pg_replication\w*)\b
+
+# 임의 SQL 실행 / 네트워크 / 비밀값 / 예약 작업
+\b(dblink\w*|query_to_xml\w*|cursor_to_xml\w*)\b
+\b(http\w*|net|vault|cron)\b
