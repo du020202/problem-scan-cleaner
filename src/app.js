@@ -721,7 +721,7 @@ function probs() {
 // 맨 아래에는 언제나 다음에 누를 버튼 하나만 크게 둔다
 function cta() {
   const e = ed, n = e.photo.boxes.length, main = (a, t, x = '') => `<button class="btn p" data-a="${a}" ${x}><span>${t}</span>${ic('arr')}</button>`;
-  $('.cta').innerHTML = e.k !== null ? `<button class="btn sec2" data-a="sub" data-t="crop">영역 다시</button>` + (e.k < n - 1 ? main('prob', '다음 문제', `data-i="${e.k + 1}"`) : main('put', `문제 ${n}개 담기`)) : e.tab === 'crop' ? (n ? main('detail', `다음 · 문제 ${n}개 확인`) : main('put', '통째로 담기')) : main('sub', '다음: 문제 자르기', 'data-t="crop"');
+  $('.cta').innerHTML = e.k !== null ? `<button class="btn sec2" data-a="sub" data-t="crop">영역 다시</button>` + (e.k < n - 1 ? main('prob', '다음 문제', `data-i="${e.k + 1}"`) : main('put', `문제 ${n}개 담기`)) : e.tab === 'crop' ? (n ? main('detail', `다음 · 문제 ${n}개 확인`) : main('put', '통째로 담기')) : main('sub', '문제 자르기', 'data-t="crop"');
   const st = $('.stepn'); st.textContent = (TOOLS.find(t => t[0] === e.tab) || [])[1] || ''; $('.idle').setAttribute('aria-expanded', !!e.strip);
 }
 acts.detail = () => { const e = ed, p = e.photo; if (!e.orig || !p.boxes.length) return; e.k = Math.max(0, p.boxes.findIndex(b => b.id === e.sel)); e.tool = 'h'; e.pick = null; setTab('erase'); };
