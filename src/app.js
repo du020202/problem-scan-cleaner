@@ -12,7 +12,9 @@ const P = {
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3', sun: 'M12 8a4 4 0 100 8 4 4 0 000-8zM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5', moon: 'M20 14.5A8.5 8.5 0 019.500 4 8.500 8.500 0 1020 14.500z',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.500 9v.01', camera: 'M4 8h4l1.500-3h5L16 8h4v11H4zM12 10a3.500 3.500 0 100 7 3.500 3.500 0 000-7z', folder: 'M3 6h7l2 2.500h9V19H3z',
   fit: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', undo: 'M8 5L4 9l4 4M4 9h10a5.500 5.500 0 010 11h-3', redo: 'M16 5l4 4-4 4M20 9H10a5.500 5.500 0 000 11h3', rot: 'M19 5v5h-5M19 10a8 8 0 10.500 5', wand: 'M5 19L15 9M17 3v4M15 5h4M20 11v3M18.500 12.500h3M9 4v2M8 5h2',
-  crop: 'M7 2v15h15M2 7h15v15', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', down: 'M12 4v11M7 11l5 5 5-5M5 20h14', check: 'M5 12.500l4.500 4.500L19 7.500', merge: 'M5 3v5h14V3M5 21v-5h14v5M12 10v4M10 12h4', split: 'M5 4v5h14V4M5 20v-5h14v5M3 12h18', print: 'M7 9V3h10v6M7 18H4V9h16v9h-3M7 14h10v7H7z', file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6', adj: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5', erase: 'M9 19l-5-5L14 4l6 6-9 9zM9 9l6 6M11 19h9', fplus: 'M3 6h7l2 2.500h9V19H3zM12 11.500v5M9.500 14h5', zip: 'M5 4h14v16H5zM12 4v2M12 8v2M12 12v2M10 15h4v3h-4z'
+  crop: 'M7 2v15h15M2 7h15v15', trash: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13', down: 'M12 4v11M7 11l5 5 5-5M5 20h14', check: 'M5 12.500l4.500 4.500L19 7.500', merge: 'M5 3v5h14V3M5 21v-5h14v5M12 10v4M10 12h4', split: 'M5 4v5h14V4M5 20v-5h14v5M3 12h18', print: 'M7 9V3h10v6M7 18H4V9h16v9h-3M7 14h10v7H7z', file: 'M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6', adj: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 4.500v5M9 14.500v5', erase: 'M9 19l-5-5L14 4l6 6-9 9zM9 9l6 6M11 19h9', fplus: 'M3 6h7l2 2.500h9V19H3zM12 11.500v5M9.500 14h5', arr: 'M5 12h14M12 5l7 7-7 7', chev: 'M9 6l6 6-6 6', eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 9a3 3 0 100 6 3 3 0 000-6z', shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z', disk: 'M12 2c5 0 9 1.300 9 3s-4 3-9 3-9-1.300-9-3 4-3 9-3zM21 12c0 1.660-4 3-9 3s-9-1.340-9-3M3 5v14c0 1.660 4 3 9 3s9-1.340 9-3V5', doc: 'M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8zM14 2v6h6M9 15h6', logo: 'M4 7V5a1 1 0 011-1h2M17 4h2a1 1 0 011 1v2M20 17v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M8 10h8M8 14h5',
+  star: 'M12 3l1.900 5.800h6.100l-4.900 3.600 1.900 5.800L12 14.600l-5 3.600 1.900-5.800L4 8.800h6.100z', corner: 'M6 2v14a2 2 0 002 2h14M18 22V8a2 2 0 00-2-2H2', level: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6', rub: 'M20 20H7L3 16c-.600-.600-.600-1.500 0-2.100l10-10c.600-.600 1.500-.600 2.100 0l6 6c.600.600.600 1.500 0 2.100L14 19',
+  zip: 'M5 4h14v16H5zM12 4v2M12 8v2M12 12v2M10 15h4v3h-4z'
 };
 const ic = n => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
 const mkCanvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -75,7 +77,7 @@ function saveFailed(e) {
   const full = /quota/i.test(e && (e.name + e.message) || '');
   return info(full ? '저장 공간이 부족해요' : '저장하지 못했어요', full ? '이 기기의 브라우저 저장 공간이 가득 찼습니다. 이미 저장된 내용은 그대로 있어요.\n필요 없는 폴더나 사진을 지운 뒤 다시 시도해 주세요.' : '방금 바꾼 내용이 저장되지 않았을 수 있어요. 다시 시도해 주세요.');
 }
-const setSaved = t => { const e = $('.saved'); if (e) e.textContent = t; };
+const setSaved = t => { const e = $('.saved'); if (e) { e.textContent = t; e.dataset.ok = t === '저장됨' ? 1 : ''; } };
 
 /* ---------- 테마 ---------- */
 const pref = (k, v) => { try { return v === undefined ? localStorage.getItem(k) : localStorage.setItem(k, v); } catch (e) { return null; } };
@@ -114,10 +116,8 @@ const tempNote = () => Store.temporary ? '<div class="warn"><span><b>닫으면 �
 views.home = async () => {
   const fs = (await Store.all('folders')).sort((a, b) => b.updated - a.updated);
   const n = await Promise.all(fs.map(f => Promise.all([Store.count('photos', f.id), Store.count('cuts', f.id)])));
-  let used = ''; try { const e = await navigator.storage.estimate(); used = `이 앱이 쓰는 저장 공간 약 ${Math.max(1, Math.round(e.usage / 1048576))}MB`; } catch (e) {}
-  app.innerHTML = topbar('문제 스캔 클리너', false, `<button class="ib" data-a="newFolder" aria-label="새 폴더">${ic('fplus')}</button><button class="ib" data-a="homeMenu" aria-label="백업과 관리 메뉴">${ic('dots')}</button>`) + `<main class="scroll"><div class="wrap">${badge}${tempNote()}${remind(fs)}` + (fs.length ? `<div class="grid">${fs.map((f, i) => `<div class="card"><button class="open" data-a="openFolder" data-id="${f.id}">${f.cover ? `<img class="pic" alt="" src="${f.cover}">` : `<span class="pic none">${ic('folder')}</span>`}<span class="meta" style="display:block"><b>${esc(f.name)}</b><small>사진 ${n[i][0]} · 문제 ${n[i][1]}</small></span></button><button class="ib" data-a="folderMenu" data-id="${f.id}" aria-label="${esc(f.name)} 폴더 메뉴">${ic('dots')}</button></div>`).join('')}</div><div class="foot"><span>${used}</span><span class="bk">${lastBackup(fs) ? `마지막 백업 ${day(lastBackup(fs))}` : '아직 백업한 적이 없어요'}</span></div>`
-    : `<div class="empty"><svg class="art" viewBox="0 0 148 112" aria-hidden="true"><rect x="8" y="16" width="62" height="82" rx="4" fill="#cbb98f" transform="rotate(-7 39 57)"/><path d="M20 40l38-5M22 52l38-5M23 64l26-3" stroke="#7d6f4d" stroke-width="4" stroke-linecap="round"/><path d="M18 78q14-16 30-2" stroke="#d2493d" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="78" y="16" width="62" height="82" rx="4" fill="#fff" stroke="#0f6b52" stroke-width="3"/><path d="M90 36h38M90 50h38M90 64h24" stroke="#16241e" stroke-width="4" stroke-linecap="round"/></svg><h2>사진을 올려 시작하세요</h2><p>시험지 사진을 올리면 그림자와 채점 자국을 지우고, 문제별로 잘라 모아 둘 수 있어요. 오늘 날짜 폴더에 자동으로 담깁니다.</p></div>`)
-    + `</div></main><div class="bar"><button class="btn" data-a="shoot">${ic('camera')}촬영</button><button class="btn p" data-a="pick">${ic('image')}사진 선택</button></div>`;
+  let used = ''; try { const e = await navigator.storage.estimate(); used = `기기 저장 공간 ${(e.usage / 1048576).toFixed(1)}MB`; } catch (e) {}
+  app.innerHTML = `<header class="top hm"><span class="logo">${ic('logo')}</span><h1>문제 스캔 클리너</h1><button class="ib" data-a="theme" aria-label="밝기 테마 바꾸기">${ic(root.dataset.theme === 'dark' ? 'sun' : 'moon')}</button><button class="ib" data-a="homeMenu" aria-label="백업과 관리 메뉴">${ic('dots')}</button></header><div id="toast" class="note" role="status" aria-live="polite"></div><main class="scroll"><div class="wrap hw">${badge}${tempNote()}${remind(fs)}<section class="hero"><h2>시험지 찍고<br>깨끗한 A4로 만들어요</h2><p>그림자, 채점 자국, 손글씨를 지우고 문제별로 잘라 바로 출력할 수 있어요.</p><button class="btn p" data-a="pick">${ic('image')}사진 선택하기</button><button class="btn sec2" data-a="shoot">${ic('camera')}카메라로 촬영하기</button></section><section class="fs"><div class="sec"><h2>최근 폴더</h2><span>${fs.length ? `모두 ${fs.length}개` : ''}</span><button class="lnk" data-a="newFolder" aria-label="새 폴더">${ic('plus')}새 폴더</button></div>` + (fs.length ? `<div class="list">${fs.map((f, i) => `<div class="card fr"><button class="open" data-a="openFolder" data-id="${f.id}">${f.cover ? `<img class="pic" alt="" src="${f.cover}">` : `<span class="pic none">${ic('folder')}</span>`}<span class="meta"><b>${esc(f.name)}</b><small>문제 ${n[i][1]}개 · 사진 ${n[i][0]}장 · ${ago(f.updated)}</small></span></button><button class="ib" data-a="folderMenu" data-id="${f.id}" aria-label="${esc(f.name)} 폴더 메뉴">${ic('dots')}</button></div>`).join('')}</div>` : `<p class="empty">아직 폴더가 없어요. 사진을 올리면 오늘 날짜 폴더에 자동으로 담겨요.</p>`) + `</section><div class="foot"><span><b>${used || '기기 안에만 저장돼요'}</b><small class="bk">${lastBackup(fs) ? `마지막 백업 ${day(lastBackup(fs))}` : '아직 백업한 적이 없어요'}</small></span><button class="btn s" data-a="backup" ${fs.length ? '' : 'disabled'}>백업하기</button></div></div></main>`;
 };
 acts.openFolder = b => go({ n: 'folder', id: b.dataset.id });
 acts.newFolder = async () => {
@@ -141,6 +141,7 @@ acts.homeMenu = async () => { const v = await ask({ title: '백업과 관리', t
 
 /* ---------- 백업과 복원 ---------- */
 const day = t => { const d = new Date(t); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; }, WEEK = 7 * 864e5;
+const ago = t => { const d = n => new Date(n).setHours(0, 0, 0, 0), k = Math.round((d(Date.now()) - d(t)) / 864e5); return k < 1 ? '오늘' : k === 1 ? '어제' : k < 7 ? `${k}일 전` : `${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일`; };
 const lastBackup = fs => Math.max(+pref('psc-backup-at') || 0, ...fs.map(f => f.backedAt || 0));
 // 7일 넘게 백업하지 않은 새 작업이 있으면 한 줄로 알린다
 function remind(fs) {
@@ -553,10 +554,10 @@ async function writeCuts(p, disp, orig, all) {
 
 /* ---------- 작업 화면 ---------- */
 let ed = null;
-const TOOLS = [['auto', '자동 정리', 'wand'], ['corner', '모서리·회전', 'fit'], ['clean', '조절', 'adj'], ['erase', '지우개·글자', 'erase'], ['crop', '문제 자르기', 'crop']];
+const TOOLS = [['auto', '자동 정리', 'star'], ['corner', '모서리·회전', 'corner'], ['clean', '조절', 'level'], ['erase', '지우개·글자', 'rub'], ['crop', '문제 자르기', 'crop']];
 const ADJ = [['white', '배경', '', '배경 하양'], ['red', '빨간펜', '#e0262e'], ['blue', '파란펜', '#2b48c8'], ['pencil', '연한 자국', '#9a9a9e'], ['mode', '색상']];
 const HINTS = {
-  corner: '네모의 모서리나 변을 끌어 남길 곳을 맞추세요. 종이가 비뚤면 세밀 조정을 켜세요.', auto: "그림자와 채점 자국을 지웠어요. 탭을 옮겨도 수정한 내용은 그대로 남고, 다 됐으면 오른쪽 위 버튼을 누르세요.", fine: '네 점을 하나씩 끌어 비뚤어진 종이 끝에 맞추세요. 반듯하게 펴집니다.', t: '글자를 넣을 자리를 톡 누르세요. 넣은 글자는 끌어서 옮길 수 있어요.', pclean: '여기서 바꾼 값은 이 사진의 모든 문제에 함께 적용돼요.', clean: "연필 풀이는 '지우개'의 손글씨로 골라 지우세요. '연한 자국'을 올리면 흐린 인쇄도 함께 지워질 수 있어요.",
+  corner: '네모의 모서리나 변을 끌어 남길 곳을 맞추세요. 종이가 비뚤면 세밀 조정을 켜세요.', auto: "그림자와 채점 자국을 지웠어요. 탭을 옮겨도 수정한 내용은 그대로 남고, 다 됐으면 아래 '문제 자르기'를 누르세요.", fine: '네 점을 하나씩 끌어 비뚤어진 종이 끝에 맞추세요. 반듯하게 펴집니다.', t: '글자를 넣을 자리를 톡 누르세요. 넣은 글자는 끌어서 옮길 수 있어요.', pclean: '여기서 바꾼 값은 이 사진의 모든 문제에 함께 적용돼요.', clean: "연필 풀이는 '지우개'의 손글씨로 골라 지우세요. '연한 자국'을 올리면 흐린 인쇄도 함께 지워질 수 있어요.",
   h: '주황색이 손글씨로 보이는 곳이에요. 톡 눌러 빼거나 더하고, 끌어서 한꺼번에 고를 수 있어요.', q: '끌어서 네모를 그리면 그 안이 하얗게 지워져요.', e: '문지른 곳이 하얗게 지워져요. 두 손가락으로 확대하고 옮길 수 있어요.', r: '지운 글씨를 되살려요. 그 자리의 펜 자국도 함께 보여요.',
   crop: '빈 곳을 끌어 문제를 감싸는 박스를 그리세요. 박스를 누르면 옮기거나 크기를 바꿀 수 있어요.'
 };
@@ -567,12 +568,12 @@ views.edit = async v => {
   ed = { photo, i, tab: v.tool || (photo.conf < .55 && !photo.whole && !photo.edited ? 'corner' : 'auto'), show: 'clean', adj: 'white', v: { s: 1, x: 0, y: 0 }, size: [1, 1], ptr: new Map(), tool: 'h', brush: pref('psc-brush') * 1 || 28, hist: [], fut: [], last: snap(photo), hints: new Map(), sel: null, k: null, tx: null, base: mkCanvas(1, 1), disp: mkCanvas(1, 1), soft: mkCanvas(1, 1), softKey: '', busy: 0 };
   const e = ed;
   app.innerHTML = `<header class="top et"><button class="ib" data-a="back" aria-label="뒤로">${ic('back')}</button><button class="ib" data-a="undo" aria-label="실행 취소" disabled>${ic('undo')}</button><button class="ib" data-a="redo" aria-label="다시 실행" disabled>${ic('redo')}</button>
-    <div class="status"><span class="busy" hidden></span><span id="toast" role="status" aria-live="polite"></span><span class="idle"><b class="nm">${esc(photo.name)}</b><span class="saved">${Store.temporary ? '임시 보관' : '자동 저장'}</span></span></div><button class="btn s p" data-a="done">완료</button></header>
+    <div class="status"><span class="busy" hidden></span><span id="toast" role="status" aria-live="polite"></span><span class="idle"><b class="nm">${esc(photo.name)}</b><span class="cnt">${i + 1} / ${F.photos.length}장</span><span class="saved">${Store.temporary ? '임시 보관' : '자동 저장'}</span></span></div><button class="btn s nx" data-a="done">완료</button></header>
     <div class="work ew"><div class="stage"><div class="sheet"></div><svg class="over" aria-hidden="true"></svg><canvas class="lens" width="256" height="256" hidden></canvas><div class="brush" hidden></div>
       <div class="boxbar" hidden><button class="d" data-a="boxDel">${ic('trash')}삭제</button><button data-a="boxMerge">${ic('merge')}합치기</button><button data-a="boxSplit">${ic('split')}나누기</button></div>
-      <button class="hold" aria-pressed="false" hidden>원본</button><div class="zoom"><button class="ib" data-a="zoom" data-z="0.7" aria-label="축소">${ic('minus')}</button><button class="ib" data-a="zoom" data-z="0" aria-label="화면에 맞추기">${ic('fit')}</button><button class="ib" data-a="zoom" data-z="1.45" aria-label="확대">${ic('plus')}</button></div></div>
+      <span class="state" hidden></span><button class="hold" aria-pressed="false" hidden>${ic('eye')}꾹 눌러 원본</button><div class="zoom"><button class="ib" data-a="zoom" data-z="0.7" aria-label="축소">${ic('minus')}</button><button class="ib" data-a="zoom" data-z="0" aria-label="화면에 맞추기">${ic('fit')}</button><button class="ib" data-a="zoom" data-z="1.45" aria-label="확대">${ic('plus')}</button></div></div>
     <div class="tip" hidden></div><div class="thumbs" ${F.photos.length < 2 ? 'hidden' : ''}>${F.photos.map(p => `<button data-a="openThumb" data-id="${p.id}" aria-label="${esc(p.name)}" aria-current="${p === photo}" class="${p.ok ? 'ok' : ''}"><img alt="" src="${p.thumb}"></button>`).join('')}</div>
-    <div class="probs" hidden></div><div class="panel"></div><nav class="tools" aria-label="도구">${TOOLS.map(([k, t, i]) => `<button data-a="sub" data-t="${k}">${ic(i)}<span>${t}</span></button>`).join('')}</nav></div>`;
+    <div class="probs" hidden></div><div class="panel"></div><nav class="tools" aria-label="도구">${TOOLS.slice(0, 4).map(([k, t, i]) => `<button data-a="sub" data-t="${k}">${ic(i)}<span>${t}</span></button>`).join('')}</nav><div class="cta"></div></div>`;
   e.stage = $('.stage'); e.sheet = $('.sheet'); e.svg = $('.over'); e.ro = new ResizeObserver(() => { if (ed === e) fit(); }); bindStage(e);
   const cur = $('.thumbs [aria-current=true]'); if (cur) cur.scrollIntoView({ block: 'nearest', inline: 'center' });
   // 원본: 누르고 있는 동안만 보여 준다
@@ -706,20 +707,25 @@ function panel() {
   const chips = (a, l, cur, name) => `<div class="chips" role="group" aria-label="${name}">${l.map(([k, n, c]) => `<button data-a="${a}" data-k="${k}" aria-pressed="${k === cur}">${c ? `<i style="background:${c}"></i>` : ''}${n}</button>`).join('')}</div>`;
   const all = many ? `<button class="btn s" data-a="applyAll" aria-label="모든 사진에 적용">모두 적용</button>` : '';
   let h;
-  if (t === 'auto') h = hint('auto') + `<div class="row fit"><button class="btn s" data-a="autoSet" ${isAuto(p) ? 'disabled' : ''}>추천 값으로 정리</button>${all}</div>`;
+  if (t === 'auto') h = hint('auto');
   else if (t === 'corner') h = (p.whole && !e.fine && p.pts.flat().every(v => v === 0 || v === 1) ? `<p class="hint"><span>종이 끝이 보이지 않아 사진 전체를 쓰고 있어요. 네모를 끌어 남길 곳만 잡아 주세요.</span></p>` : hint(e.fine ? 'fine' : 'corner')) + `<div class="row fit"><button class="btn s" data-a="detect">다시 찾기</button><button class="btn s" data-a="whole">사진 전체</button><button class="btn s" data-a="rotate">회전</button><button class="btn s tog" data-a="fine" aria-pressed="${!!e.fine}">세밀 조정</button></div>`;
   else if (t === 'clean') { const a = ADJ.find(x => x[0] === e.adj); h = hint(e.k === null ? 'clean' : 'pclean') + chips('adj', ADJ, e.adj, '조절할 항목') + `<div class="row one">${e.adj === 'mode' ? `<div class="seg" role="group" aria-label="색상">${[['gray', '회색조'], ['color', '컬러 유지'], ['bw', '선명 흑백']].map(([k, n]) => `<button data-a="mode" data-k="${k}" aria-pressed="${k === f.mode}">${n}</button>`).join('')}</div>` : `<label class="sl"><input type="range" min="0" max="100" value="${f[e.adj]}" data-f="${e.adj}" aria-label="${a[3] || a[1]}" style="--v:${f[e.adj]}%"><output>${f[e.adj]}</output></label>`}${all}</div>`; }
   else if (t === 'erase') h = hint(e.tool) + chips('tool', [['h', '손글씨'], ['q', '네모'], ['e', '지우개'], ['r', '복원'], ['t', '글자']], e.tool, '지우기와 글자 넣기') + (e.tool === 'h' ? `<div class="row"><button class="btn s" data-a="handNone" ${e.pick && e.pick.size ? '' : 'disabled'}>선택 해제</button><button class="btn s p" data-a="handGo" ${e.pick && e.pick.size ? '' : 'disabled'}>선택한 ${e.pick ? e.pick.size : 0}조각 지우기</button></div>` : e.tool === 'q' ? '' : e.tool === 't' ? textRow(e) : `<div class="row one"><label class="sl"><input type="range" min="6" max="120" value="${e.brush}" data-b aria-label="굵기" style="--v:${(e.brush - 6) / 1.14}%"><output>${e.brush}</output></label></div>`);
-  else h = hint('crop') + `<div class="row fit"><button class="btn s" data-a="findBoxes">자동 찾기</button><button class="btn s" data-a="boxAll">페이지 전체</button>${p.boxes.length ? `<button class="btn s p" data-a="detail">다음 · 문제 ${p.boxes.length}개</button>` : '<button class="btn s p" data-a="put">통째로 담기</button>'}</div>`;
+  else h = hint('crop') + `<div class="row fit"><button class="btn s" data-a="findBoxes">자동 찾기</button><button class="btn s" data-a="boxAll">페이지 전체</button></div>`;
   el.innerHTML = h; const on = $('.chips [aria-pressed=true]', el); if (on) { const c = on.parentNode; c.scrollLeft = on.offsetLeft - c.offsetLeft - (c.clientWidth - on.offsetWidth) / 2; } overlay();
 }
 /* ---------- 문제별 수정: 영역을 잡은 다음 단계. 문제 하나만 크게 보며 지우고 글자를 넣는다 ---------- */
 function probs() {
-  const e = ed, n = e.photo.boxes.length, on = e.k !== null, s = $('.probs'), d = $('.top .btn.p'); $('.ew').classList.toggle('prob', on); s.hidden = !on; $('.thumbs').hidden = on || F.photos.length < 2;
-  $('.tools [data-t=crop] span').textContent = on ? '영역 다시' : '문제 자르기'; d.textContent = on ? '담기' : nextOf(e) ? '다음 사진' : '완료'; d.dataset.a = on ? 'put' : 'done'; if (!on) return;
+  const e = ed, n = e.photo.boxes.length, on = e.k !== null, s = $('.probs'), d = $('.top .nx'); $('.ew').classList.toggle('prob', on); s.hidden = !on; $('.thumbs').hidden = on || F.photos.length < 2;
+  d.textContent = on ? '담기' : nextOf(e) ? '다음 사진' : '완료'; d.dataset.a = on ? 'put' : 'done'; cta(); if (!on) return;
   const old = $('.pl', s), x = old ? old.scrollLeft : 0;
-  s.innerHTML = `<div class="pl" role="group" aria-label="문제 고르기">${e.photo.boxes.map((b, i) => `<button data-a="prob" data-i="${i}" aria-current="${i === e.k}" aria-label="${i + 1}번 문제">${i + 1}</button>`).join('')}</div>${e.k < n - 1 ? `<button class="btn s p" data-a="prob" data-i="${e.k + 1}">다음 문제</button>` : `<button class="btn s p" data-a="put">${n}개 담기</button>`}`;
+  s.innerHTML = `<b class="pn">${e.k + 1}번<small> / ${n}문제</small></b><div class="pl" role="group" aria-label="문제 고르기">${e.photo.boxes.map((b, i) => `<button data-a="prob" data-i="${i}" aria-current="${i === e.k}" aria-label="${i + 1}번 문제">${i + 1}</button>`).join('')}</div>`;
   const l = $('.pl', s), c = $('[aria-current=true]', l); l.scrollLeft = x; if (c.offsetLeft - l.offsetLeft < l.scrollLeft || c.offsetLeft - l.offsetLeft + c.offsetWidth > l.scrollLeft + l.clientWidth) l.scrollLeft = c.offsetLeft - l.offsetLeft - l.clientWidth / 2 + 22;
+}
+// 맨 아래에는 언제나 다음에 누를 버튼 하나만 크게 둔다
+function cta() {
+  const e = ed, n = e.photo.boxes.length, main = (a, t, x = '') => `<button class="btn p" data-a="${a}" ${x}><span>${t}</span>${ic('arr')}</button>`;
+  $('.cta').innerHTML = e.k !== null ? `<button class="btn sec2" data-a="sub" data-t="crop">영역 다시</button>` + (e.k < n - 1 ? main('prob', '다음 문제', `data-i="${e.k + 1}"`) : main('put', `문제 ${n}개 담기`)) : e.tab === 'crop' ? (n ? main('detail', `다음 · 문제 ${n}개 확인`) : main('put', '통째로 담기')) : (e.tab === 'auto' ? `<button class="btn sec2" data-a="autoSet" ${isAuto(e.photo) ? 'disabled' : ''}>다시 정리</button>` : '') + main('sub', '문제 자르기', 'data-t="crop"');
 }
 acts.detail = () => { const e = ed, p = e.photo; if (!e.orig || !p.boxes.length) return; e.k = Math.max(0, p.boxes.findIndex(b => b.id === e.sel)); e.tool = 'h'; e.pick = null; setTab('erase'); };
 acts.prob = b => { const e = ed; e.k = +b.dataset.i; e.tx = null; e.pick = null; panel(); fit(); mark(e); if (e.tab === 'erase' && e.tool === 'h') handStart(e); };
@@ -810,7 +816,7 @@ async function handStart(e) {
 }
 function mark(e) {
   const on = e.tab === 'erase' && e.tool === 'h' && e.pick && e.show !== 'orig'; if (!e.hl) e.hl = mkCanvas(1, 1); if (!on) { e.hl.remove(); return; }
-  const k = Math.min(1, 1700 / Math.max(e.disp.width, e.disp.height)); e.hl.width = e.disp.width * k; e.hl.height = e.disp.height * k; const x = e.hl.getContext('2d'); paint(x, [...e.pick].map(t => ({ c: 1, w: e.scan.pen, p: t.p, color: '#f07a13' }))); e.sheet.append(e.hl);
+  const k = Math.min(1, 1700 / Math.max(e.disp.width, e.disp.height)); e.hl.width = e.disp.width * k; e.hl.height = e.disp.height * k; const x = e.hl.getContext('2d'); paint(x, [...e.pick].map(t => ({ c: 1, w: e.scan.pen, p: t.p, color: '#E86A33' }))); e.sheet.append(e.hl);
 }
 function pickAt(e, x, y, px) {
   const [w, h] = e.size; let best = null, bd = px; for (const t of e.scan.items) { if (t.gone || !inProb(e, t)) continue; const dx = Math.max(t.x - x, 0, x - t.x - t.w) * w, dy = Math.max(t.y - y, 0, y - t.y - t.h) * h; if (Math.hypot(dx, dy) > bd) continue; for (let i = 0; i < t.p.length; i += 4) { const d = Math.hypot(Math.max(t.p[i] - x, 0, x - t.p[i + 2]) * w, (t.p[i + 1] - y) * h); if (d < bd) { bd = d; best = t; } } }
@@ -876,8 +882,8 @@ async function putWhole(l) {
 }
 /* ---------- 캔버스 조작: 확대·이동·모서리·브러시·박스 ---------- */
 function fit() {
-  const e = ed, r = e.stage.getBoundingClientRect(), b = e.k !== null && e.photo.boxes[e.k] || { x: 0, y: 0, w: 1, h: 1 }, w = e.size[0] * b.w, h = e.size[1] * b.h, m = e.tab === 'corner' ? 30 : 14, low = matchMedia('(pointer:fine)').matches ? 52 : 0; if (!r.width) return;
-  const s = Math.max(.01, Math.min((r.width - m * 2) / w, (r.height - low - m * 2) / h)); e.boxKey = JSON.stringify(b); e.fit = s; e.v = { s, x: (r.width - w * s) / 2 - b.x * e.size[0] * s, y: (r.height - low - h * s) / 2 - b.y * e.size[1] * s }; place();
+  const e = ed, r = e.stage.getBoundingClientRect(), b = e.k !== null && e.photo.boxes[e.k] || { x: 0, y: 0, w: 1, h: 1 }, w = e.size[0] * b.w, h = e.size[1] * b.h, m = e.tab === 'corner' ? 30 : 14, top = 52, low = matchMedia('(pointer:fine)').matches ? 52 : 0; if (!r.width) return;
+  const s = Math.max(.01, Math.min((r.width - m * 2) / w, (r.height - top - low - m * 2) / h)); e.boxKey = JSON.stringify(b); e.fit = s; e.v = { s, x: (r.width - w * s) / 2 - b.x * e.size[0] * s, y: top + (r.height - top - low - h * s) / 2 - b.y * e.size[1] * s }; place();
 }
 function place() {
   const e = ed, v = e.v, r = e.stage.getBoundingClientRect(), [w, h] = e.size; v.x = clamp(v.x, 60 - w * v.s, r.width - 60); v.y = clamp(v.y, 60 - h * v.s, r.height - 60);
@@ -889,7 +895,7 @@ const scr = (x, y) => [ed.v.x + x * ed.size[0] * ed.v.s, ed.v.y + y * ed.size[1]
 function overlay() {
   const e = ed; if (!e || !e.svg) return; const p = e.photo, hold = $('.hold', e.stage), bb = $('.boxbar', e.stage); let s = '';
   $('.zoom', e.stage).classList.toggle('moved', Math.abs(e.v.s / e.fit - 1) > .02); if (!e.src) return;
-  const f = v => v.toFixed(1), g = e.tab !== 'corner'; e.disp.style.visibility = e.show === 'orig' || !g && (e.stale || !e.level) ? 'hidden' : ''; hold.hidden = !e.level; hold.setAttribute('aria-pressed', e.show === 'orig');
+  const f = v => v.toFixed(1), g = e.tab !== 'corner'; e.disp.style.visibility = e.show === 'orig' || !g && (e.stale || !e.level) ? 'hidden' : ''; hold.hidden = !e.level; hold.setAttribute('aria-pressed', e.show === 'orig'); { const t = $('.state', e.stage); t.hidden = !e.level; t.textContent = e.show === 'orig' ? '원본 사진' : '정리된 모습'; }
   const shade = d => `<path class="shade" fill-rule="evenodd" d="M0 0H${e.stage.clientWidth}V${e.stage.clientHeight}H0Z${d}"/>`;
   if (e.tab === 'corner') {
     const q = p.pts.map(a => scr(...a)), l = q.map(a => a.map(f).join(' ')).join('L');
