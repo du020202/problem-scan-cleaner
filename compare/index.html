@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>디자인 A·B 비교 · 문제 스캔 클리너</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:Pretendard,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:#eceeed;color:#1b1f1d;font-size:15px;line-height:1.5;word-break:keep-all}
+button{font:inherit;border:0;background:none;color:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #2f6fdb;outline-offset:2px}
+header{max-width:900px;margin:0 auto;padding:16px 12px 10px;display:grid;gap:10px}
+h1{font-size:20px;letter-spacing:-.3px}
+.bar{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:2px 12px}.bar::-webkit-scrollbar{display:none}
+.bar button{flex:none;min-height:44px;padding:0 14px;border-radius:22px;background:#fff;border:1px solid #cfd5d2;font-weight:600;font-size:14px;white-space:nowrap}
+.bar button[aria-pressed=true]{background:#1b1f1d;border-color:#1b1f1d;color:#fff}
+.bar button:disabled{opacity:.5}
+.opt{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.seg{display:flex;background:#d9dedb;border-radius:12px;padding:2px}.seg button{min-height:44px;padding:0 14px;border-radius:10px;font-weight:600;font-size:14px}.seg button[aria-pressed=true]{background:#fff}
+#msg{font-size:14px;color:#4c5551;min-height:21px}
+main{display:flex;justify-content:center;gap:var(--g,8px);padding:0 6px}
+section{flex:none}section[hidden]{display:none}
+h2{font-size:15px;text-align:center;padding:4px 0 6px}
+.f{overflow:hidden;border-radius:14px;box-shadow:0 0 0 1px #b9c1bd;background:#fff}
+iframe{display:block;border:0;width:390px;height:844px;transform-origin:0 0}
+footer{max-width:900px;margin:0 auto;padding:16px 12px calc(28px + env(safe-area-inset-bottom));display:grid;gap:8px;font-size:14px;color:#4c5551}
+footer a{color:#1b1f1d;font-weight:600;display:inline-flex;min-height:44px;align-items:center;margin-right:18px}
+</style>
+</head>
+<body>
+<header>
+  <h1>디자인 A·B 나란히 보기</h1>
+  <div class="bar" role="group" aria-label="두 화면을 함께 옮기기">
+    <button data-s="home" aria-pressed="true">첫 화면</button><button data-s="auto">자동 정리</button><button data-s="corner">모서리·회전</button><button data-s="clean">조절</button><button data-s="erase">지우개·글자</button><button data-s="crop">문제 자르기</button><button data-s="prob">문제별 수정</button>
+  </div>
+  <div class="opt">
+    <div class="seg" role="group" aria-label="보는 방식"><button data-v="ab" aria-pressed="true">나란히</button><button data-v="a" aria-pressed="false">A 크게</button><button data-v="b" aria-pressed="false">B 크게</button></div>
+    <div class="seg" role="group" aria-label="밝기"><button data-t="light" aria-pressed="true">밝게</button><button data-t="dark" aria-pressed="false">어둡게</button></div>
+  </div>
+  <p id="msg" role="status">위 버튼을 누르면 두 화면이 함께 바뀌어요. 화면 안의 버튼도 직접 눌러 볼 수 있어요.</p>
+</header>
+<main>
+  <section id="sa"><h2>A 초록</h2><div class="f"><iframe id="a" title="디자인 A" src="a.html"></iframe></div></section>
+  <section id="sb"><h2>B 남색</h2><div class="f"><iframe id="b" title="디자인 B" src="b.html"></iframe></div></section>
+</main>
+<footer>
+  <p>연습용 시험지가 자동으로 들어가요. 여기서 만든 자료는 원래 앱의 폴더와 섞이지 않아요. 글자 인식(TXT)은 용량을 줄이려고 뺐어요.</p>
+  <p><a href="a.html">A만 전체 화면으로 열기</a><a href="b.html">B만 전체 화면으로 열기</a></p>
+</footer>
+<script>
+const $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)], frames = [$('#a'), $('#b')], wait = ms => new Promise(k => setTimeout(k, ms));
+let mode = 'ab', busy = false;
+function fit() {
+  const W = document.documentElement.clientWidth, two = mode === 'ab', room = W - 12, gap = W > 820 ? 28 : 8, s = Math.min(1, two ? (room - gap) / 2 / 390 : room / 390);
+  $('main').style.setProperty('--g', gap + 'px'); $('#sa').hidden = mode === 'b'; $('#sb').hidden = mode === 'a';
+  frames.forEach(f => { f.style.transform = `scale(${s})`; f.parentNode.style.width = 390 * s + 'px'; f.parentNode.style.height = 844 * s + 'px'; });
+}
+const press = (k, v) => all(`[data-${k}]`).forEach(b => b.setAttribute('aria-pressed', b.dataset[k] === v)), say = t => $('#msg').textContent = t;
+async function until(f, ms = 40000) { const t = Date.now(); for (;;) { const v = f(); if (v) return v; if (Date.now() - t > ms) throw new Error('시간 초과'); await wait(80); } }
+const doc = f => f.contentDocument, q = (f, s) => doc(f) && doc(f).querySelector(s), ready = f => { const s = q(f, '.stage'), b = q(f, '.busy'); return s && b && b.hidden && !s.dataset.dirty && doc(f).querySelectorAll('.sheet canvas').length; };
+const hit = (f, s) => { const b = q(f, s); if (!b) throw new Error(s); b.click(); };
+const shut = f => { for (let i = 0; i < 3 && q(f, '.modal'); i++) { const b = [...doc(f).querySelectorAll('.modal .btn')].find(b => /취소|닫기|확인/.test(b.textContent)); if (!b) break; b.click(); } };
+async function home(f) { for (let i = 0; i < 6 && !q(f, '.hero'); i++) { hit(f, '.top [data-a=back]'); await wait(450); } await until(() => q(f, '.hero')); }
+let sample; const samples = () => sample = sample || Promise.all([1, 2, 3].map(async n => new File([await (await fetch(`p${n}.jpg`)).blob()], `p${n}.jpg`, { type: 'image/jpeg' })));
+async function editor(f) {
+  if (q(f, '.stage')) return ready(f) || until(() => ready(f));
+  await home(f);
+  if (q(f, '[data-a=openFolder]')) { hit(f, '[data-a=openFolder]'); await until(() => q(f, '[data-a=tab][data-t=photos]')); hit(f, '[data-a=tab][data-t=photos]'); await wait(300); if (q(f, '[data-a=openPhoto]')) { hit(f, '[data-a=openPhoto]'); await until(() => ready(f)); return; } await home(f); }
+  const d = new f.contentWindow.DataTransfer(); (await samples()).forEach(x => d.items.add(x)); const i = q(f, '#pick'); i.files = d.files; i.dispatchEvent(new f.contentWindow.Event('change', { bubbles: true })); await until(() => ready(f));
+}
+async function show(f, s) {
+  await until(() => q(f, '.top')); shut(f); if (s === 'home') return home(f);
+  await editor(f); if (q(f, '.ew.prob')) { if (s === 'prob') return; hit(f, '.top [data-a=back]'); await wait(300); }
+  if (s === 'crop' || s === 'prob') { if (q(f, '.cta [data-t=crop]')) hit(f, '.cta [data-t=crop]'); await wait(300); await until(() => ready(f)); if (s === 'prob') { await until(() => q(f, '.cta [data-a=detail]'), 8000); hit(f, '.cta [data-a=detail]'); await until(() => ready(f)); } }
+  else { hit(f, `.tools [data-t=${s}]`); await until(() => ready(f)); }
+}
+all('[data-s]').forEach(b => b.onclick = async () => {
+  if (busy) return; busy = true; all('[data-s]').forEach(x => x.disabled = true); press('s', b.dataset.s); say('두 화면을 여는 중이에요…');
+  const r = await Promise.allSettled(frames.map(f => show(f, b.dataset.s))), bad = r.filter(x => x.status === 'rejected'); bad.forEach(x => console.error(x.reason));
+  say(bad.length ? '화면을 옮기지 못했어요. 새로고침한 뒤 다시 눌러 주세요.' : `지금 화면: ${b.textContent}`); all('[data-s]').forEach(x => x.disabled = false); busy = false;
+});
+all('[data-v]').forEach(b => b.onclick = () => { mode = b.dataset.v; press('v', mode); fit(); });
+const dark = t => frames.forEach(f => { const r = doc(f) && doc(f).documentElement, b = q(f, '[data-a=theme]'); if (!r || r.dataset.theme === t) return; if (b) b.click(); else { r.dataset.theme = t; try { localStorage.setItem(`pscmp-${f.id}-theme`, t); } catch (e) {} } });
+all('[data-t]').forEach(b => b.onclick = () => { press('t', b.dataset.t); dark(b.dataset.t); });
+// 두 화면을 같은 밝기로 시작한다
+try { ['a', 'b'].forEach(k => localStorage.setItem(`pscmp-${k}-theme`, 'light')); } catch (e) {}
+frames.forEach(f => { f.addEventListener('load', () => dark($('[data-t=dark]').getAttribute('aria-pressed') === 'true' ? 'dark' : 'light')); });
+addEventListener('resize', fit); fit();
+</script>
+</body>
+</html>
