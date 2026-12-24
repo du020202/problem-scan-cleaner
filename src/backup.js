@@ -67,7 +67,7 @@ const Backup = (() => {
       if (isObj(p.ori)) { o.ori = { turn: [0, 90, 180, 270].includes(p.ori.turn) ? p.ori.turn : 0, tilt: num(p.ori.tilt, -20, 20, 0) }; if (p.ori.done) o.ori.done = 1; } if (p.auto) o.auto = 1; if (typeof p.th === 'number') o.th = num(p.th, 0, 1, 0); return o;
     });
     const pmap = new Map(photos.map(p => [p.id, p])); if (pmap.size !== photos.length) throw fail('format');
-    const cuts = list(m.cuts, 100000).map(c => { if (!isObj(c) || !fset.has(c.folderId)) throw fail('format'); const o = { id: id(c.id), folderId: c.folderId, photoId: typeof c.photoId === 'string' && pmap.has(c.photoId) ? c.photoId : null, order: num(c.order, -1e9, 1e9, 0), num: int(c.num, 0, 1e9, 0), name: str(c.name, 40) || '컷', w: int(c.w, 1, 20000, 1), h: int(c.h, 1, 20000, 1), thumb: pic(c.thumb) }; if (typeof c.th === 'number') o.th = num(c.th, 0, 20000, 0); if (typeof c.text === 'string') o.text = c.text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').slice(0, 20000); return o; });
+    const cuts = list(m.cuts, 100000).map(c => { if (!isObj(c) || !fset.has(c.folderId)) throw fail('format'); const o = { id: id(c.id), folderId: c.folderId, photoId: typeof c.photoId === 'string' && pmap.has(c.photoId) ? c.photoId : null, order: num(c.order, -1e9, 1e9, 0), num: int(c.num, 0, 1e9, 0), name: str(c.name, 40) || '문제', w: int(c.w, 1, 20000, 1), h: int(c.h, 1, 20000, 1), thumb: pic(c.thumb) }; if (typeof c.th === 'number') o.th = num(c.th, 0, 20000, 0); if (typeof c.text === 'string') o.text = c.text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').slice(0, 20000); return o; });
     if (new Set(cuts.map(c => c.id)).size !== cuts.length) throw fail('format');
     return { folders, photos, cuts, created: str(m.created, 40) };
   }

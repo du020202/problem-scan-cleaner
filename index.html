@@ -937,7 +937,7 @@ const Backup = (() => {
       if (isObj(p.ori)) { o.ori = { turn: [0, 90, 180, 270].includes(p.ori.turn) ? p.ori.turn : 0, tilt: num(p.ori.tilt, -20, 20, 0) }; if (p.ori.done) o.ori.done = 1; } if (p.auto) o.auto = 1; if (typeof p.th === 'number') o.th = num(p.th, 0, 1, 0); return o;
     });
     const pmap = new Map(photos.map(p => [p.id, p])); if (pmap.size !== photos.length) throw fail('format');
-    const cuts = list(m.cuts, 100000).map(c => { if (!isObj(c) || !fset.has(c.folderId)) throw fail('format'); const o = { id: id(c.id), folderId: c.folderId, photoId: typeof c.photoId === 'string' && pmap.has(c.photoId) ? c.photoId : null, order: num(c.order, -1e9, 1e9, 0), num: int(c.num, 0, 1e9, 0), name: str(c.name, 40) || '컷', w: int(c.w, 1, 20000, 1), h: int(c.h, 1, 20000, 1), thumb: pic(c.thumb) }; if (typeof c.th === 'number') o.th = num(c.th, 0, 20000, 0); if (typeof c.text === 'string') o.text = c.text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').slice(0, 20000); return o; });
+    const cuts = list(m.cuts, 100000).map(c => { if (!isObj(c) || !fset.has(c.folderId)) throw fail('format'); const o = { id: id(c.id), folderId: c.folderId, photoId: typeof c.photoId === 'string' && pmap.has(c.photoId) ? c.photoId : null, order: num(c.order, -1e9, 1e9, 0), num: int(c.num, 0, 1e9, 0), name: str(c.name, 40) || '문제', w: int(c.w, 1, 20000, 1), h: int(c.h, 1, 20000, 1), thumb: pic(c.thumb) }; if (typeof c.th === 'number') o.th = num(c.th, 0, 20000, 0); if (typeof c.text === 'string') o.text = c.text.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, '').slice(0, 20000); return o; });
     if (new Set(cuts.map(c => c.id)).size !== cuts.length) throw fail('format');
     return { folders, photos, cuts, created: str(m.created, 40) };
   }
@@ -1179,7 +1179,7 @@ theme(pref('psc-theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 
 let view = { n: 'home' }, sentinel = false, moving = false;
 const views = {}, acts = {
   theme() { const t = root.dataset.theme === 'dark' ? 'light' : 'dark'; pref('psc-theme', t); theme(t); },
-  privacy() { info('사진은 이 기기를 떠나지 않아요', '보정과 자르기는 모두 브라우저 안에서 처리합니다. 이 앱은 외부 서버와 통신하지 못하도록 막아 두었어요.\n폴더와 사진은 이 브라우저에만 임시 저장됩니다. 브라우저 데이터를 지우거나 오래 방문하지 않으면 사라질 수 있으니, 중요한 컷은 파일로 저장해 주세요.'); },
+  privacy() { info('사진은 이 기기를 떠나지 않아요', '보정과 자르기는 모두 브라우저 안에서 처리합니다. 이 앱은 외부 서버와 통신하지 못하도록 막아 두었어요.\n폴더와 사진은 이 브라우저에만 임시 저장됩니다. 브라우저 데이터를 지우거나 오래 방문하지 않으면 사라질 수 있으니, 중요한 문제는 파일로 저장해 주세요.'); },
   back() { back(); }
 };
 async function go(v) {
@@ -1200,14 +1200,14 @@ addEventListener('popstate', () => {
 app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled && acts[b.dataset.a]) acts[b.dataset.a](b); });
 const topbar = (title, backBtn, right = '') => `<header class="top">${backBtn ? `<button class="ib" data-a="back" aria-label="뒤로">${ic('back')}</button>` : ''}<h1>${esc(title)}</h1>${right}<button class="ib" data-a="theme" aria-label="밝기 테마 바꾸기">${ic(root.dataset.theme === 'dark' ? 'sun' : 'moon')}</button></header><div id="toast" class="note" role="status" aria-live="polite"></div>`;
 const badge = `<button class="badge" data-a="privacy">${ic('lock')}사진이 기기 밖으로 나가지 않아요</button>`;
-const tempNote = () => Store.temporary ? '<div class="warn"><span><b>닫으면 사라져요.</b> 지금 환경에서는 브라우저 저장소를 쓸 수 없어요. 앱을 닫기 전에 컷을 파일로 저장해 주세요.</span></div>' : '';
+const tempNote = () => Store.temporary ? '<div class="warn"><span><b>닫으면 사라져요.</b> 지금 환경에서는 브라우저 저장소를 쓸 수 없어요. 앱을 닫기 전에 문제를 파일로 저장해 주세요.</span></div>' : '';
 
 /* ---------- 홈 ---------- */
 views.home = async () => {
   const fs = (await Store.all('folders')).sort((a, b) => b.updated - a.updated);
   const n = await Promise.all(fs.map(f => Promise.all([Store.count('photos', f.id), Store.count('cuts', f.id)])));
   let used = ''; try { const e = await navigator.storage.estimate(); used = `이 앱이 쓰는 저장 공간 약 ${Math.max(1, Math.round(e.usage / 1048576))}MB`; } catch (e) {}
-  app.innerHTML = topbar('문제 스캔 클리너', false, `<button class="ib" data-a="newFolder" aria-label="새 폴더">${ic('fplus')}</button><button class="ib" data-a="homeMenu" aria-label="백업과 관리 메뉴">${ic('dots')}</button>`) + `<main class="scroll"><div class="wrap">${badge}${tempNote()}${remind(fs)}` + (fs.length ? `<div class="grid">${fs.map((f, i) => `<div class="card"><button class="open" data-a="openFolder" data-id="${f.id}">${f.cover ? `<img class="pic" alt="" src="${f.cover}">` : `<span class="pic none">${ic('folder')}</span>`}<span class="meta" style="display:block"><b>${esc(f.name)}</b><small>사진 ${n[i][0]} · 컷 ${n[i][1]}</small></span></button><button class="ib" data-a="folderMenu" data-id="${f.id}" aria-label="${esc(f.name)} 폴더 메뉴">${ic('dots')}</button></div>`).join('')}</div><div class="foot"><span>${used}</span><span class="bk">${lastBackup(fs) ? `마지막 백업 ${day(lastBackup(fs))}` : '아직 백업한 적이 없어요'}</span></div>`
+  app.innerHTML = topbar('문제 스캔 클리너', false, `<button class="ib" data-a="newFolder" aria-label="새 폴더">${ic('fplus')}</button><button class="ib" data-a="homeMenu" aria-label="백업과 관리 메뉴">${ic('dots')}</button>`) + `<main class="scroll"><div class="wrap">${badge}${tempNote()}${remind(fs)}` + (fs.length ? `<div class="grid">${fs.map((f, i) => `<div class="card"><button class="open" data-a="openFolder" data-id="${f.id}">${f.cover ? `<img class="pic" alt="" src="${f.cover}">` : `<span class="pic none">${ic('folder')}</span>`}<span class="meta" style="display:block"><b>${esc(f.name)}</b><small>사진 ${n[i][0]} · 문제 ${n[i][1]}</small></span></button><button class="ib" data-a="folderMenu" data-id="${f.id}" aria-label="${esc(f.name)} 폴더 메뉴">${ic('dots')}</button></div>`).join('')}</div><div class="foot"><span>${used}</span><span class="bk">${lastBackup(fs) ? `마지막 백업 ${day(lastBackup(fs))}` : '아직 백업한 적이 없어요'}</span></div>`
     : `<div class="empty"><svg class="art" viewBox="0 0 148 112" aria-hidden="true"><rect x="8" y="16" width="62" height="82" rx="4" fill="#cbb98f" transform="rotate(-7 39 57)"/><path d="M20 40l38-5M22 52l38-5M23 64l26-3" stroke="#7d6f4d" stroke-width="4" stroke-linecap="round"/><path d="M18 78q14-16 30-2" stroke="#d2493d" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="78" y="16" width="62" height="82" rx="4" fill="#fff" stroke="#0f6b52" stroke-width="3"/><path d="M90 36h38M90 50h38M90 64h24" stroke="#16241e" stroke-width="4" stroke-linecap="round"/></svg><h2>사진을 올려 시작하세요</h2><p>시험지 사진을 올리면 그림자와 채점 자국을 지우고, 문제별로 잘라 모아 둘 수 있어요. 오늘 날짜 폴더에 자동으로 담깁니다.</p></div>`)
     + `</div></main><div class="bar"><button class="btn" data-a="shoot">${ic('camera')}촬영</button><button class="btn p" data-a="pick">${ic('image')}사진 선택</button></div>`;
 };
@@ -1224,12 +1224,12 @@ acts.folderMenu = async b => {
     if (r && r.text) { f.name = r.text; await Store.write([['put', 'folders', f]]).catch(saveFailed); go(view); }
   } else if (v === 'del') {
     const ps = await Store.inFolder('photos', f.id), cs = await Store.inFolder('cuts', f.id);
-    if (!await sure(`'${f.name}' 폴더를 삭제할까요?`, `사진 ${ps.length}장과 컷 ${cs.length}개가 함께 지워지고, 되돌릴 수 없어요.`, '삭제')) return;
+    if (!await sure(`'${f.name}' 폴더를 삭제할까요?`, `사진 ${ps.length}장과 문제 ${cs.length}개가 함께 지워지고, 되돌릴 수 없어요.`, '삭제')) return;
     await Store.write([['del', 'folders', f.id], ...ps.flatMap(p => [['del', 'photos', p.id], ['del', 'blobs', 'p' + p.id]]), ...cs.flatMap(delCut)]).catch(saveFailed); go({ n: 'home' }); toast('폴더를 삭제했어요');
   }
 };
-acts.wipe = async () => { if (await sure('모두 비울까요?', '모든 폴더, 사진, 컷이 이 기기에서 지워지고 되돌릴 수 없어요. 남겨 둘 자료는 먼저 백업해 주세요.', '모두 비우기')) { await Store.clear().catch(saveFailed); go({ n: 'home' }); toast('모두 비웠어요'); } };
-acts.homeMenu = async () => { const v = await ask({ title: '백업과 관리', text: '백업 파일 하나에 폴더, 원본 사진, 컷, 보정값이 모두 담겨요. 다른 기기나 브라우저에서 불러와 이어서 편집할 수 있어요.', vertical: true, acts: [['백업하기', 'backup', 'p'], ['백업 불러오기', 'restore'], ['모두 비우기', 'wipe', 'd'], ['닫기', null]] }); if (v) acts[v](); };
+acts.wipe = async () => { if (await sure('모두 비울까요?', '모든 폴더, 사진, 문제가 이 기기에서 지워지고 되돌릴 수 없어요. 남겨 둘 자료는 먼저 백업해 주세요.', '모두 비우기')) { await Store.clear().catch(saveFailed); go({ n: 'home' }); toast('모두 비웠어요'); } };
+acts.homeMenu = async () => { const v = await ask({ title: '백업과 관리', text: '백업 파일 하나에 폴더, 원본 사진, 문제, 보정값이 모두 담겨요. 다른 기기나 브라우저에서 불러와 이어서 편집할 수 있어요.', vertical: true, acts: [['백업하기', 'backup', 'p'], ['백업 불러오기', 'restore'], ['모두 비우기', 'wipe', 'd'], ['닫기', null]] }); if (v) acts[v](); };
 
 /* ---------- 백업과 복원 ---------- */
 const day = t => { const d = new Date(t); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; }, WEEK = 7 * 864e5;
@@ -1267,7 +1267,7 @@ async function sweep() {
 async function restore(file) {
   let bk; try { bk = await Backup.open(file); } catch (e) { console.warn(e); return info('백업을 불러올 수 없어요', (WHY[e.code] || WHY.damaged) + '\n기존 자료는 그대로 있어요.'); }
   const d = bk.data; if (!d.folders.length) return info('백업에 담긴 자료가 없어요', '빈 백업 파일이에요.');
-  const made = Date.parse(d.created); if (!await ask({ title: '백업 불러오기', text: `폴더 ${d.folders.length}개 · 사진 ${d.photos.length}장 · 컷 ${d.cuts.length}개${made ? `\n${day(made)}에 만든 백업` : ''} (${size(bk.bytes)})\n\n지금 있는 자료는 그대로 두고 새 폴더로 추가합니다.`, acts: [['취소', null], ['불러오기', true, 'p']] })) return;
+  const made = Date.parse(d.created); if (!await ask({ title: '백업 불러오기', text: `폴더 ${d.folders.length}개 · 사진 ${d.photos.length}장 · 문제 ${d.cuts.length}개${made ? `\n${day(made)}에 만든 백업` : ''} (${size(bk.bytes)})\n\n지금 있는 자료는 그대로 두고 새 폴더로 추가합니다.`, acts: [['취소', null], ['불러오기', true, 'p']] })) return;
   const bar = progress('백업을 불러오는 중'), done = [], undo = () => Store.write(done.map(k => ['del', 'blobs', k])).catch(x => console.error(x)); let err = null;
   try {
     try { const q = await navigator.storage.estimate(); if (!Store.temporary && q.quota && q.quota - q.usage < bk.bytes * 1.05) throw Object.assign(new Error('full'), { code: 'full' }); } catch (e) { if (e.code) throw e; }
@@ -1288,8 +1288,8 @@ const byOrder = (a, b) => a.order - b.order;
 
 /* ---------- 폴더 ---------- */
 let F = null; // {f, photos, cuts}
-const picked = new Set(); // 선택한 컷
-async function loadFolder(id) { const [f, photos, cuts] = await Promise.all([Store.get('folders', id), Store.inFolder('photos', id), Store.inFolder('cuts', id)]); return F = { f, photos: photos.sort(byOrder), cuts: cuts.sort(byOrder) }; }
+const picked = new Set(); // 선택한 문제
+async function loadFolder(id) { const [f, photos, cuts] = await Promise.all([Store.get('folders', id), Store.inFolder('photos', id), Store.inFolder('cuts', id)]); cuts.forEach(c => { c.name = c.name.replace(/^\uCEF7 (\d+)$/, '문제 $1'); }); return F = { f, photos: photos.sort(byOrder), cuts: cuts.sort(byOrder) }; }
 const stale = () => F.photos.filter(p => p.rev !== p.cutsRev && F.cuts.some(c => c.photoId === p.id));
 views.folder = async v => {
   await loadFolder(v.id); if (!F.f) return views.home(view = { n: 'home' });
@@ -1297,19 +1297,19 @@ views.folder = async v => {
   const tab = v.tab = v.tab || (F.cuts.length ? 'cuts' : 'photos'), old = stale();
   const cards = tab === 'photos' ? F.photos.map(p => {
     const c = F.cuts.filter(c => c.photoId === p.id).length;
-    return `<div class="card photo"><button class="open" data-a="openPhoto" data-id="${p.id}"><img class="pic" alt="" src="${p.thumb}"><span class="meta" style="display:block"><b>${esc(p.name)}</b><small class="${c || p.edited ? 'on' : ''}">${c ? `컷 ${c}개` : p.edited ? '보정됨' : '보정 전'}</small></span></button><button class="ib" data-a="photoMenu" data-id="${p.id}" aria-label="${esc(p.name)} 메뉴">${ic('dots')}</button></div>`;
+    return `<div class="card photo"><button class="open" data-a="openPhoto" data-id="${p.id}"><img class="pic" alt="" src="${p.thumb}"><span class="meta" style="display:block"><b>${esc(p.name)}</b><small class="${c || p.edited ? 'on' : ''}">${c ? `문제 ${c}개` : p.edited ? '보정됨' : '보정 전'}</small></span></button><button class="ib" data-a="photoMenu" data-id="${p.id}" aria-label="${esc(p.name)} 메뉴">${ic('dots')}</button></div>`;
   }) : F.cuts.map(c => `<div class="card cut ${picked.has(c.id) ? 'sel' : ''}"><button class="open" data-a="openCut" data-id="${c.id}"><img class="pic" alt="" src="${c.thumb}"><span class="meta" style="display:block"><b>${esc(c.name)}</b></span></button><button class="ck" role="checkbox" aria-checked="${picked.has(c.id)}" data-a="ck" data-id="${c.id}" aria-label="${esc(c.name)} 선택"><span>${ic('check')}</span></button></div>`);
-  app.innerHTML = topbar(F.f.name, true) + `<main class="scroll"><div class="wrap"><div class="seg" style="max-width:420px"><button data-a="tab" data-t="photos" aria-pressed="${tab === 'photos'}">사진 ${F.photos.length}</button><button data-a="tab" data-t="cuts" aria-pressed="${tab === 'cuts'}">컷 ${F.cuts.length}</button></div>${tempNote()}`
-    + (old.length ? `<div class="warn"><span>보정이 바뀐 사진 ${old.length}장의 컷이 예전 상태예요.</span><button class="btn s" data-a="rebuild">컷 다시 만들기</button></div>` : '')
-    + (tab === 'photos' && uncut().length ? `<p class="next">${ic('crop')}<span>다음 단계: 문제를 잘라 <b>컷</b>으로 담으면 저장·출력할 수 있어요.</span></p>` : '')
-    + (cards.length ? `<div class="grid">${cards.join('')}</div>` : tab === 'photos' ? `<div class="empty"><h2>사진을 올려 주세요</h2><p>여러 장을 한 번에 고르거나, 이어서 촬영할 수 있어요.</p></div>` : `<div class="empty"><h2>아직 담은 컷이 없어요</h2><p>${F.photos.length ? '사진을 열어 문제를 자르면 여기에 모입니다.' : '먼저 사진을 올려 주세요.'}</p></div>`)
+  app.innerHTML = topbar(F.f.name, true) + `<main class="scroll"><div class="wrap"><div class="seg" style="max-width:420px"><button data-a="tab" data-t="photos" aria-pressed="${tab === 'photos'}">사진 ${F.photos.length}</button><button data-a="tab" data-t="cuts" aria-pressed="${tab === 'cuts'}">문제 ${F.cuts.length}</button></div>${tempNote()}`
+    + (old.length ? `<div class="warn"><span>보정이 바뀐 사진 ${old.length}장의 문제가 예전 상태예요.</span><button class="btn s" data-a="rebuild">문제 다시 자르기</button></div>` : '')
+    + (tab === 'photos' && uncut().length ? `<p class="next">${ic('crop')}<span>다음 단계: <b>문제를 하나씩 잘라 담으면</b> 저장·출력할 수 있어요.</span></p>` : '')
+    + (cards.length ? `<div class="grid">${cards.join('')}</div>` : tab === 'photos' ? `<div class="empty"><h2>사진을 올려 주세요</h2><p>여러 장을 한 번에 고르거나, 이어서 촬영할 수 있어요.</p></div>` : `<div class="empty"><h2>아직 담은 문제가 없어요</h2><p>${F.photos.length ? '사진을 열어 문제를 자르면 여기에 모입니다.' : '먼저 사진을 올려 주세요.'}</p></div>`)
     + `<div style="margin-top:22px">${badge}</div></div></main>` + (tab === 'cuts' && F.cuts.length ? '<div class="bar" id="cutbar"></div>' : !F.photos.length ? `<div class="bar"><button class="btn" data-a="shoot">${ic('camera')}촬영</button><button class="btn p" data-a="pick">${ic('image')}사진 선택</button></div>`
-      : `<div class="bar"><button class="btn ib2" data-a="shoot" aria-label="촬영해서 사진 추가">${ic('camera')}</button><button class="btn ib2" data-a="pick" aria-label="사진 선택해서 추가">${ic('image')}</button>${uncut().length ? `<button class="btn p" data-a="nextCrop">${ic('crop')}문제 자르기</button>` : `<button class="btn p" data-a="tab" data-t="cuts">컷 ${F.cuts.length}개 보기</button>`}</div>`); cutbar();
+      : `<div class="bar"><button class="btn ib2" data-a="shoot" aria-label="촬영해서 사진 추가">${ic('camera')}</button><button class="btn ib2" data-a="pick" aria-label="사진 선택해서 추가">${ic('image')}</button>${uncut().length ? `<button class="btn p" data-a="nextCrop">${ic('crop')}문제 자르기</button>` : `<button class="btn p" data-a="tab" data-t="cuts">문제 ${F.cuts.length}개 보기</button>`}</div>`); cutbar();
 };
 // 아직 컷을 담지 않은 사진
 const uncut = () => F.photos.filter(p => !F.cuts.some(c => c.photoId === p.id));
 acts.nextCrop = () => { const p = uncut()[0]; if (p) go({ n: 'edit', folder: view.id, photo: p.id, tool: 'crop' }); };
-function cutbar() { const b = $('#cutbar'), n = picked.size, all = n === F.cuts.length; if (b) b.innerHTML = `<button class="btn" data-a="ckAll">${all ? '선택 해제' : '전체 선택'}</button>${n ? `<button class="btn ib2" data-a="cutsMenu" aria-label="선택한 컷 메뉴">${ic('dots')}</button>` : ''}<button class="btn" data-a="saveCuts" ${n ? '' : 'disabled'}>${ic('file')}저장</button><button class="btn p" data-a="out" ${n ? '' : 'disabled'}>${ic('print')}${n ? `${n}개 ` : ''}출력</button>`; }
+function cutbar() { const b = $('#cutbar'), n = picked.size, all = n === F.cuts.length; if (b) b.innerHTML = `<button class="btn" data-a="ckAll">${all ? '선택 해제' : '전체 선택'}</button>${n ? `<button class="btn ib2" data-a="cutsMenu" aria-label="선택한 문제 메뉴">${ic('dots')}</button>` : ''}<button class="btn" data-a="saveCuts" ${n ? '' : 'disabled'}>${ic('file')}저장</button><button class="btn p" data-a="out" ${n ? '' : 'disabled'}>${ic('print')}${n ? `${n}개 ` : ''}출력</button>`; }
 const ckDraw = () => { document.querySelectorAll('.ck').forEach(b => { const on = picked.has(b.dataset.id); b.setAttribute('aria-checked', on); b.parentNode.classList.toggle('sel', on); }); cutbar(); };
 acts.ck = b => { const i = b.dataset.id; picked.has(i) ? picked.delete(i) : picked.add(i); ckDraw(); };
 acts.ckAll = () => { const all = picked.size === F.cuts.length; picked.clear(); if (!all) F.cuts.forEach(c => picked.add(c.id)); ckDraw(); };
@@ -1317,15 +1317,15 @@ const chosen = () => F.cuts.filter(c => picked.has(c.id));
 // 컷을 없애거나 옮길 때 사진의 박스도 함께 정리해, 다음에 담을 때 되살아나지 않게 한다
 function dropBoxes(l) { const ops = []; for (const p of F.photos) { const n = p.boxes.filter(b => !l.some(c => c.id === 'c' + b.id)); if (n.length !== p.boxes.length) { p.boxes = n; ops.push(['put', 'photos', p]); } } return ops; }
 acts.cutsMenu = async () => {
-  const l = chosen(), v = await ask({ title: `컷 ${l.length}개`, vertical: true, acts: [['다른 폴더로 옮기기', 'mv'], ['컷 삭제', 'del', 'd'], ['닫기', null]] });
+  const l = chosen(), v = await ask({ title: `문제 ${l.length}개`, vertical: true, acts: [['다른 폴더로 옮기기', 'mv'], ['문제 삭제', 'del', 'd'], ['닫기', null]] });
   try {
-    if (v === 'del') { if (!await sure(`컷 ${l.length}개를 삭제할까요?`, '사진은 그대로 남아 있어 다시 자를 수 있어요.', '삭제')) return; await Store.write([...l.flatMap(delCut), ...dropBoxes(l)]); toast(`컷 ${l.length}개를 삭제했어요`); }
+    if (v === 'del') { if (!await sure(`문제 ${l.length}개를 삭제할까요?`, '사진은 그대로 남아 있어 다시 자를 수 있어요.', '삭제')) return; await Store.write([...l.flatMap(delCut), ...dropBoxes(l)]); toast(`문제 ${l.length}개를 삭제했어요`); }
     else if (v === 'mv') {
       const fs = (await Store.all('folders')).filter(f => f.id !== view.id).sort((a, b) => b.updated - a.updated); if (!fs.length) return info('옮길 폴더가 없어요', '홈에서 폴더를 하나 더 만든 뒤 다시 시도해 주세요.');
       const to = await ask({ title: '어느 폴더로 옮길까요?', vertical: true, acts: [...fs.map(f => [f.name, f.id]), ['취소', null]] }); if (!to) return;
       const ops = [], there = await Store.inFolder('cuts', to); let o = Math.max(0, ...there.map(c => c.order));
       for (const c of l) { const id = uid(); ops.push(['put', 'cuts', { ...c, id, folderId: to, photoId: null, order: ++o }], await Store.blobOp('c' + id, await Store.blob('c' + c.id)), await Store.blobOp('o' + id, await Store.blob('o' + c.id)), ...delCut(c)); }
-      await Store.write([...ops, ...dropBoxes(l)]); toast(`컷 ${l.length}개를 옮겼어요`);
+      await Store.write([...ops, ...dropBoxes(l)]); toast(`문제 ${l.length}개를 옮겼어요`);
     } else return;
     picked.clear(); go(view);
   } catch (e) { saveFailed(e); }
@@ -1353,7 +1353,7 @@ async function saveCutFiles(l, fmt, orig, base, text) {
     }
     if (bar.stopped) return bar.end(); if (files.length === 1) { bar.end(); return saveFile(files[0][1], files[0][0]); }
     const z = await zip(files); bar.end(); saveFile(z, `${base}.zip`);
-  } catch (e) { console.error(e); bar.end(); info('저장하지 못했어요', '컷 수를 줄여서 다시 시도해 주세요.'); }
+  } catch (e) { console.error(e); bar.end(); info('저장하지 못했어요', '문제 수를 줄여서 다시 시도해 주세요.'); }
 }
 // Word: 그림 크기는 A4 배치와 같은 규칙(글자 크기 맞춤)으로 정한다
 async function saveDocx(l, o, base) {
@@ -1365,9 +1365,9 @@ async function saveDocx(l, o, base) {
     for (let i = 0; i < l.length; i++) { items.push({ num: i + 1, ...fit(i), blob: await Store.blob('c' + l[i].id), text: o.text && l[i].text || '' }); if (o.orig) origs.push({ num: i + 1, ...fit(i), blob: await Store.blob('o' + l[i].id) }); }
     const out = await Docx.build({ title: o.title, name: o.name, cols, space: o.space, date: o.name ? '' : today() }, items, origs, Zip, (i, n) => { bar.set(i, n, '개'); return !bar.stopped; });
     bar.end(); if (out) saveFile(out, `${base}.docx`);
-  } catch (e) { console.error(e); bar.end(); info('Word 문서를 만들지 못했어요', '컷 수를 줄여서 다시 시도해 주세요.'); }
+  } catch (e) { console.error(e); bar.end(); info('Word 문서를 만들지 못했어요', '문제 수를 줄여서 다시 시도해 주세요.'); }
 }
-acts.saveCuts = async () => { const l = chosen(); if (!l.length) return; const r = await pickFormat('cut', `컷 ${l.length}개 저장`, CUT_FORMATS, true); if (!r) return; if (r.fmt === 'txt') return go({ n: 'text', id: view.id }); saveCutFiles(l, r.fmt, r.orig, F.f.name, r.text); };
+acts.saveCuts = async () => { const l = chosen(); if (!l.length) return; const r = await pickFormat('cut', `문제 ${l.length}개 저장`, CUT_FORMATS, true); if (!r) return; if (r.fmt === 'txt') return go({ n: 'text', id: view.id }); saveCutFiles(l, r.fmt, r.orig, F.f.name, r.text); };
 async function zip(files) { const z = Zip.writer(); for (const [n, b] of files) await z.add(n, b); return z.end(); }
 acts.tab = b => go({ n: 'folder', id: view.id, tab: b.dataset.t });
 acts.openPhoto = b => go({ n: 'edit', folder: view.id, photo: b.dataset.id });
@@ -1429,7 +1429,7 @@ acts.photoMenu = async b => {
   try {
     if (v === 'del') {
       const cs = F.cuts.filter(c => c.photoId === p.id); let withCuts = false;
-      if (cs.length) { const r = await ask({ title: `${p.name}을 삭제할까요?`, text: `이 사진에서 담은 컷이 ${cs.length}개 있어요. 사진만 지우면 컷은 남지만 다시 보정할 수는 없어요.`, vertical: true, acts: [['사진만 삭제', 'one', 'd'], [`컷 ${cs.length}개도 함께 삭제`, 'all', 'd'], ['취소', null]] }); if (!r) return; withCuts = r === 'all'; }
+      if (cs.length) { const r = await ask({ title: `${p.name}을 삭제할까요?`, text: `이 사진에서 담은 문제가 ${cs.length}개 있어요. 사진만 지우면 문제는 남지만 다시 보정할 수는 없어요.`, vertical: true, acts: [['사진만 삭제', 'one', 'd'], [`문제 ${cs.length}개도 함께 삭제`, 'all', 'd'], ['취소', null]] }); if (!r) return; withCuts = r === 'all'; }
       else if (!await sure(`${p.name}을 삭제할까요?`, '되돌릴 수 없어요.', '삭제')) return;
       await Store.write([['del', 'photos', p.id], ['del', 'blobs', 'p' + p.id], ...(withCuts ? cs.flatMap(delCut) : [])]);
     } else if (v === 'rot') { rotate(p); const c = await source(p, 420); p.thumb = thumb(c); free(c); await Store.write([['put', 'photos', p]]); }
@@ -1438,14 +1438,14 @@ acts.photoMenu = async b => {
   go(view);
 };
 acts.rebuild = async () => {
-  const l = stale(), bar = progress('컷을 다시 만드는 중');
+  const l = stale(), bar = progress('문제를 다시 자르는 중');
   try { for (let i = 0; i < l.length && !bar.stopped; i++) { bar.set(i, l.length); const r = await renderPhoto(l[i]); if (!l[i].th) l[i].th = (await Eng.call('analyze', { params: l[i].filter })).th; await writeCuts(l[i], r.disp, r.orig, false); free(r.disp); free(r.orig); } bar.end(); } catch (e) { bar.end(); await saveFailed(e); }
   await Eng.call('close').catch(() => {}); go(view);
 };
 acts.openCut = async b => {
   const c = F.cuts.find(c => c.id === b.dataset.id), at = F.cuts.indexOf(c), [a, o] = await Promise.all([Store.blob('c' + c.id), Store.blob('o' + c.id)]), ua = URL.createObjectURL(a), uo = URL.createObjectURL(o); let orig = false;
   const v = await ask({ title: c.name, vertical: true, html: `<div class="seg"><button data-o="1" aria-pressed="false">원본</button><button data-o="" aria-pressed="true">깨끗본</button></div><img class="shot" alt="${esc(c.name)}" src="${ua}">`,
-    acts: [['저장', 'save', 'p'], ['이름 바꾸기', 'name'], ...(at ? [['앞으로 옮기기', -1]] : []), ...(at < F.cuts.length - 1 ? [['뒤로 옮기기', 1]] : []), ['컷 삭제', 'del', 'd'], ['닫기', null]],
+    acts: [['저장', 'save', 'p'], ['이름 바꾸기', 'name'], ...(at ? [['앞으로 옮기기', -1]] : []), ...(at < F.cuts.length - 1 ? [['뒤로 옮기기', 1]] : []), ['문제 삭제', 'del', 'd'], ['닫기', null]],
     onOpen: d => d.querySelectorAll('[data-o]').forEach(x => x.onclick = () => { orig = !!x.dataset.o; $('.shot', d).src = orig ? uo : ua; d.querySelectorAll('[data-o]').forEach(y => y.setAttribute('aria-pressed', y === x)); }) });
   URL.revokeObjectURL(uo); URL.revokeObjectURL(ua);
   try {
@@ -1456,7 +1456,7 @@ acts.openCut = async b => {
       if (r.fmt === 'docx') return saveDocx([c], { ...outOpts(), title: F.f.name, orig, text: r.text }, `${F.f.name}_${c.name}`);
       let blob = orig ? o : a; if (orig && r.fmt === 'png') { const im = await decode(o), k = draw(im, im.naturalWidth, im.naturalHeight, 4096); blob = await toBlob(k, 'image/png'); free(k); } else if (r.fmt === 'jpg') blob = await toJpg(blob);
       saveFile(blob, `${F.f.name}_${c.name}${orig ? '_원본' : ''}.${r.fmt}`);
-    } else if (v === 'name') { const r = await ask({ title: '컷 이름 바꾸기', input: c.name, acts: [['취소', null], ['저장', true, 'p']] }); if (r && r.text) { c.name = r.text; await Store.write([['put', 'cuts', c]]); go(view); } }
+    } else if (v === 'name') { const r = await ask({ title: '문제 이름 바꾸기', input: c.name, acts: [['취소', null], ['저장', true, 'p']] }); if (r && r.text) { c.name = r.text; await Store.write([['put', 'cuts', c]]); go(view); } }
     else if (v === 'del' && await sure(`${c.name}을 삭제할까요?`, '사진은 그대로 남아 있어 다시 자를 수 있어요.', '삭제')) {
       await Store.write([...delCut(c), ...dropBoxes([c])]); go(view);
     }
@@ -1489,7 +1489,7 @@ function scaleSheets() { const s = $('.sheets'); if (s) s.style.setProperty('--m
 // 미리보기와 인쇄가 같은 HTML을 쓴다. 길이는 모두 --mm 의 배수
 const pageHTML = (p, src) => `<div class="pg">${p.line ? `<i class="mid" style="--y:${p.top};--h:${297 - 14 - p.top}"></i>` : ''}${p.items.map(t => { const st = `--x:${t.x.toFixed(2)};--y:${t.y.toFixed(2)};--w:${t.w.toFixed(2)};--h:${t.h.toFixed(2)}`; return t.i === undefined ? `<div class="it ${t.t}" style="${st}">${esc(t.text)}</div>` : `<img class="it" alt="" style="${st}" data-i="${t.i}" data-t="${t.t}" src="${src(t)}">`; }).join('')}</div>`;
 function relay() {
-  O.pages = layoutPages(O.cuts, O.o); const s = $('.sheets'); O.io.disconnect(); s.innerHTML = `<p class="count">A4 ${O.pages.length}쪽 · 컷 ${O.cuts.length}개</p>` + O.pages.map(p => pageHTML(p, t => t.t === 'cut' ? O.url.get('c' + O.cuts[t.i].id) || O.cuts[t.i].thumb : O.url.get('o' + O.cuts[t.i].id) || O.cuts[t.i].thumb)).join(''); scaleSheets(); s.querySelectorAll('.pg').forEach(p => O.io.observe(p));
+  O.pages = layoutPages(O.cuts, O.o); const s = $('.sheets'); O.io.disconnect(); s.innerHTML = `<p class="count">A4 ${O.pages.length}쪽 · 문제 ${O.cuts.length}개</p>` + O.pages.map(p => pageHTML(p, t => t.t === 'cut' ? O.url.get('c' + O.cuts[t.i].id) || O.cuts[t.i].thumb : O.url.get('o' + O.cuts[t.i].id) || O.cuts[t.i].thumb)).join(''); scaleSheets(); s.querySelectorAll('.pg').forEach(p => O.io.observe(p));
 }
 async function urlOf(me, t) { const k = (t === 'cut' ? 'c' : 'o') + me.cuts[this].id; if (!me.url.has(k)) { const b = await Store.blob(k); if (O !== me) return ''; if (!me.url.has(k)) me.url.set(k, URL.createObjectURL(b)); } return me.url.get(k); }
 async function sharpen(pg) { const me = O; for (const im of pg.querySelectorAll('img')) { const u = await urlOf.call(+im.dataset.i, me, im.dataset.t).catch(() => ''); if (O !== me) return; if (u && im.isConnected) im.src = u; } }
@@ -1514,7 +1514,7 @@ acts.pdf = async () => {
       const b = await toBlob(c, 'image/jpeg', .92), q = { w: c.width, h: c.height, bytes: new Uint8Array(await b.arrayBuffer()) }; free(c); return q;
     }, n => { bar.set(n, total, '개'); return !bar.stopped; });
     bar.end(); if (r) saveFile(r, `${me.o.title || F.f.name}.pdf`);
-  } catch (e) { console.error(e); bar.end(); info('PDF를 만들지 못했어요', '컷 수를 줄여서 다시 시도해 주세요.'); }
+  } catch (e) { console.error(e); bar.end(); info('PDF를 만들지 못했어요', '문제 수를 줄여서 다시 시도해 주세요.'); }
 };
 acts.saveOut = async () => { const r = await pickFormat('out', '어떤 형식으로 저장할까요?', OUT_FORMATS); if (!r || !O) return; if (r.fmt === 'pdf') return acts.pdf(); if (r.fmt === 'jpg') return savePages(); if (r.fmt === 'txt') return go({ n: 'text', id: view.id, from: 'out', base: O.o.title || F.f.name }); clearTimeout(O.t); relay(); saveDocx(O.cuts, { ...O.o, text: r.text }, O.o.title || F.f.name); };
 // A4 한 쪽을 200dpi JPG 한 장으로. 여러 쪽이면 ZIP 하나
@@ -1529,7 +1529,7 @@ async function savePages() {
       files.push([`${safe(base)}_${String(i + 1).padStart(String(me.pages.length).length, '0')}.jpg`, await toBlob(c, 'image/jpeg', .92)]); free(c);
     }
     if (bar.stopped) return bar.end(); const out = files.length === 1 ? files[0][1] : await zip(files); bar.end(); saveFile(out, files.length === 1 ? `${base}.jpg` : `${base}_JPG.zip`);
-  } catch (e) { console.error(e); bar.end(); info('JPG를 만들지 못했어요', '컷 수를 줄여서 다시 시도해 주세요.'); }
+  } catch (e) { console.error(e); bar.end(); info('JPG를 만들지 못했어요', '문제 수를 줄여서 다시 시도해 주세요.'); }
 }
 /* ---------- 글자 인식 · TXT ---------- */
 let T = null;
@@ -1544,7 +1544,7 @@ async function ocrMissing(l) {
 views.text = async v => {
   await loadFolder(v.id); const l = v.only ? F.cuts.filter(c => c.id === v.only) : chosen(); if (!F.f || !l.length) return views.folder(view = { n: 'folder', id: v.id, tab: 'cuts' });
   const me = T = { cuts: l, urls: [], base: v.only ? `${F.f.name}_${l[0].name}` : v.base || F.f.name, dirty: new Set(), busy: false };
-  app.innerHTML = topbar('글자 확인', true) + `<main class="scroll"><div class="wrap"><div class="warn"><span><b>수식과 분수는 틀릴 수 있으니 확인해 주세요.</b> 틀린 곳은 바로 고칠 수 있고, 고친 글자는 컷에 저장됩니다. 글자 인식은 이 기기 안에서만 합니다.</span></div><p class="count" id="ocrState" role="status" aria-live="polite"></p>`
+  app.innerHTML = topbar('글자 확인', true) + `<main class="scroll"><div class="wrap"><div class="warn"><span><b>수식과 분수는 틀릴 수 있으니 확인해 주세요.</b> 틀린 곳은 바로 고칠 수 있고, 고친 글자는 문제에 저장됩니다. 글자 인식은 이 기기 안에서만 합니다.</span></div><p class="count" id="ocrState" role="status" aria-live="polite"></p>`
     + l.map((c, i) => `<section class="tx" data-id="${c.id}"><h2>${i + 1}번<small>${esc(c.name)}</small></h2><img alt="${i + 1}번 문제 이미지" src="${c.thumb}"><textarea rows="5" aria-label="${i + 1}번 글자" spellcheck="false" ${typeof c.text === 'string' ? '' : 'disabled placeholder="인식을 기다리는 중…"'}>${esc(c.text || '')}</textarea><button class="btn s" data-a="reocr" data-id="${c.id}">다시 인식</button></section>`).join('')
     + `</div></main><div class="bar"><button class="btn" data-a="reocrAll">모두 다시 인식</button><button class="btn p" data-a="saveTxt">${ic('file')}TXT 저장</button></div>`;
   for (const c of l) Store.blob('c' + c.id).then(b => { if (T !== me || !b) return; const u = URL.createObjectURL(b); me.urls.push(u); const im = $(`.tx[data-id="${c.id}"] img`); if (im) im.src = u; }).catch(() => {});
@@ -1552,14 +1552,14 @@ views.text = async v => {
 };
 const txState = t => { const e = $('#ocrState'); if (e) e.textContent = t; };
 async function runOcr(list) {
-  const me = T; if (!me || me.busy) return; if (!list.length) return txState(`컷 ${me.cuts.length}개 · 저장해 둔 글자를 불러왔어요`);
+  const me = T; if (!me || me.busy) return; if (!list.length) return txState(`문제 ${me.cuts.length}개 · 저장해 둔 글자를 불러왔어요`);
   me.busy = true; document.querySelectorAll('[data-a=saveTxt],[data-a=reocrAll],[data-a=reocr]').forEach(b => b.disabled = true);
   try {
     for (let i = 0; i < list.length; i++) {
       if (T !== me) return; txState(`글자를 인식하는 중 ${i + 1} / ${list.length}`); const c = list[i], box = $(`.tx[data-id="${c.id}"] textarea`); if (box) { box.disabled = true; box.placeholder = '인식하는 중…'; box.value = ''; }
       const text = await ocrCut(c); if (T !== me) return; me.dirty.delete(c.id); if (box) { box.value = text; box.disabled = false; box.placeholder = '인식된 글자가 없어요. 직접 입력할 수 있어요.'; }
     }
-    txState(`컷 ${me.cuts.length}개 · 인식을 마쳤어요. 틀린 곳을 고친 뒤 저장하세요`);
+    txState(`문제 ${me.cuts.length}개 · 인식을 마쳤어요. 틀린 곳을 고친 뒤 저장하세요`);
   } catch (e) { if (T === me) { txState('인식하지 못했어요'); document.querySelectorAll('.tx textarea').forEach(b => b.disabled = false); await ocrFail(e); } }
   finally { if (T === me) { me.busy = false; document.querySelectorAll('[data-a=saveTxt],[data-a=reocrAll],[data-a=reocr]').forEach(b => b.disabled = false); } }
 }
@@ -1625,7 +1625,7 @@ async function writeCuts(p, disp, orig, all) {
   const crop = (s, b) => { const x = Math.round(b.x * s.width), y = Math.round(b.y * s.height), w = Math.max(1, Math.round(b.w * s.width)), h = Math.max(1, Math.round(b.h * s.height)), c = mkCanvas(w, h), k = c.getContext('2d'); k.fillStyle = '#fff'; k.fillRect(0, 0, w, h); k.drawImage(s, x, y, w, h, 0, 0, w, h); return c; };
   for (const b of p.boxes) {
     const id = 'c' + b.id, old = mine.get(id); mine.delete(id); if (!old && !all) continue;
-    const c = old || { id, folderId: p.folderId, photoId: p.id, order: ++order, num: ++num, name: `컷 ${num}` }, a = crop(disp, b), o = crop(orig, b);
+    const c = old || { id, folderId: p.folderId, photoId: p.id, order: ++order, num: ++num, name: `문제 ${num}` }, a = crop(disp, b), o = crop(orig, b);
     if (old && (old.w !== a.width || old.h !== a.height)) delete c.text; c.w = a.width; c.h = a.height; if (p.th) c.th = p.th * disp.height; c.thumb = thumb(a);
     ops.push(['put', 'cuts', c], await Store.blobOp('c' + id, await toBlob(a, 'image/png')), await Store.blobOp('o' + id, await toBlob(o, 'image/jpeg', .88))); free(a); free(o); n++;
   }
@@ -1784,7 +1784,7 @@ function panel() {
   else if (t === 'corner') h = (p.whole || p.conf < .55 ? `<p class="hint"><span>${p.whole ? '종이 끝이 보이지 않아 사진 전체를 쓰고 있어요. 잘라 낼 곳이 있으면 점을 옮기세요.' : '종이 모서리를 확실히 찾지 못했어요. 네 점을 종이 끝에 맞춰 주세요.'}</span></p>` : hint('corner')) + `<div class="row"><button class="btn s" data-a="detect">${ic('wand')}다시 찾기</button><button class="btn s" data-a="whole">${ic('fit')}사진 전체</button><button class="btn s" data-a="rotate">${ic('rot')}회전</button></div>`;
   else if (t === 'clean') { const a = ADJ.find(x => x[0] === e.adj); h = hint('clean') + chips('adj', ADJ, e.adj, '조절할 항목') + `<div class="row one">${e.adj === 'mode' ? `<div class="seg" role="group" aria-label="색상">${[['gray', '회색조'], ['color', '컬러 유지'], ['bw', '선명 흑백']].map(([k, n]) => `<button data-a="mode" data-k="${k}" aria-pressed="${k === f.mode}">${n}</button>`).join('')}</div>` : `<label class="sl"><input type="range" min="0" max="100" value="${f[e.adj]}" data-f="${e.adj}" aria-label="${a[3] || a[1]}" style="--v:${f[e.adj]}%"><output>${f[e.adj]}</output></label>`}${all}</div>`; }
   else if (t === 'erase') h = hint(e.tool) + chips('tool', [['h', '손글씨'], ['q', '네모'], ['e', '지우개'], ['r', '복원']], e.tool, '지우는 방법') + (e.tool === 'h' ? `<div class="row"><button class="btn s" data-a="handNone" ${e.pick && e.pick.size ? '' : 'disabled'}>선택 해제</button><button class="btn s p" data-a="handGo" ${e.pick && e.pick.size ? '' : 'disabled'}>선택한 ${e.pick ? e.pick.size : 0}조각 지우기</button></div>` : e.tool === 'q' ? '' : `<div class="row one"><label class="sl"><input type="range" min="6" max="120" value="${e.brush}" data-b aria-label="굵기" style="--v:${(e.brush - 6) / 1.14}%"><output>${e.brush}</output></label></div>`);
-  else h = hint('crop') + `<div class="row"><button class="btn s" data-a="findBoxes">${ic('wand')}자동 찾기</button><button class="btn s" data-a="boxAll">${ic('fit')}페이지 전체</button><button class="btn s p" data-a="put">${p.boxes.length ? `컷 ${p.boxes.length}개 담기` : '통째로 담기'}</button></div>`;
+  else h = hint('crop') + `<div class="row"><button class="btn s" data-a="findBoxes">${ic('wand')}자동 찾기</button><button class="btn s" data-a="boxAll">${ic('fit')}페이지 전체</button><button class="btn s p" data-a="put">${p.boxes.length ? `문제 ${p.boxes.length}개 담기` : '통째로 담기'}</button></div>`;
   el.innerHTML = h; overlay();
 }
 acts.adj = b => { ed.adj = b.dataset.k; panel(); };
@@ -1838,15 +1838,15 @@ acts.boxDel = () => { const p = ed.photo, i = p.boxes.findIndex(b => b.id === ed
 async function putCuts(b, next) {
   const e = ed, p = e.photo; if (!e.orig || e.putting) return; e.putting = true; if (b) b.disabled = true;
   try {
-    if (!p.boxes.length) p.boxes.push({ id: uid(), x: 0, y: 0, w: 1, h: 1 }); p.edited = true; await settle(e); await scan(e).catch(() => {}); busy(e, true, '컷을 담는 중…'); clearTimeout(saveT); saveT = 0; let n; try { n = await writeCuts(p, e.disp, e.orig, true); } finally { busy(e, false); }
-    F.cuts = await Store.inFolder('cuts', p.folderId); const nx = next && F.photos[e.i + 1]; await go(nx ? { n: 'edit', folder: view.folder, photo: nx.id } : { n: 'folder', id: view.folder, tab: 'cuts' }); toast(`컷 ${n}개를 담았어요${nx ? '. 다음 사진이에요' : ''}`);
+    if (!p.boxes.length) p.boxes.push({ id: uid(), x: 0, y: 0, w: 1, h: 1 }); p.edited = true; await settle(e); await scan(e).catch(() => {}); busy(e, true, '문제를 담는 중…'); clearTimeout(saveT); saveT = 0; let n; try { n = await writeCuts(p, e.disp, e.orig, true); } finally { busy(e, false); }
+    F.cuts = await Store.inFolder('cuts', p.folderId); const nx = next && F.photos[e.i + 1]; await go(nx ? { n: 'edit', folder: view.folder, photo: nx.id } : { n: 'folder', id: view.folder, tab: 'cuts' }); toast(`문제 ${n}개를 담았어요${nx ? '. 다음 사진이에요' : ''}`);
   } catch (x) { await saveFailed(x); if (ed === e) panel(); } finally { e.putting = false; if (b) b.disabled = false; }
 }
 acts.put = b => putCuts(b, true);
 // 완료: 박스가 있는데 컷이 없거나 예전 상태면 컷을 담고, 폴더로 돌아간다
 acts.done = async b => { const e = ed, p = e.photo; if (e.orig && p.boxes.length && (p.rev !== p.cutsRev || !F.cuts.some(c => c.photoId === p.id))) return putCuts(b, false);
   // 문제를 자르지 않고 끝내려 하면 다음에 할 일을 알려 준다
-  if (e.orig && !p.boxes.length && !F.cuts.some(c => c.photoId === p.id)) { const v = await ask({ title: '문제를 잘라 컷으로 담을까요?', text: '컷으로 담아야 저장하거나 A4로 출력할 수 있어요.', vertical: true, acts: [['문제 자르기', 'crop', 'p'], ['페이지 전체를 컷 하나로 담기', 'whole'], ['나중에 하기', 'later']] }); if (ed !== e || !v) return; if (v === 'crop') return setTab('crop'); if (v === 'whole') return putCuts(b, false); }
+  if (e.orig && !p.boxes.length && !F.cuts.some(c => c.photoId === p.id)) { const v = await ask({ title: '문제를 하나씩 잘라 담을까요?', text: '문제를 잘라 담아야 저장하거나 A4로 출력할 수 있어요.', vertical: true, acts: [['문제 자르기', 'crop', 'p'], ['페이지 전체를 문제 하나로 담기', 'whole'], ['나중에 하기', 'later']] }); if (ed !== e || !v) return; if (v === 'crop') return setTab('crop'); if (v === 'whole') return putCuts(b, false); }
   go({ n: 'folder', id: view.folder, tab: F.cuts.length ? 'cuts' : 'photos' }); };
 /* ---------- 캔버스 조작: 확대·이동·모서리·브러시·박스 ---------- */
 function fit() { const e = ed, r = e.stage.getBoundingClientRect(), [w, h] = e.size, m = e.tab === 'corner' ? 30 : 14, low = matchMedia('(pointer:fine)').matches ? 52 : 0; if (!r.width) return; const s = Math.max(.01, Math.min((r.width - m * 2) / w, (r.height - low - m * 2) / h)); e.fit = s; e.v = { s, x: (r.width - w * s) / 2, y: (r.height - low - h * s) / 2 }; place(); }
