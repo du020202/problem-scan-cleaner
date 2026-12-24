@@ -209,9 +209,14 @@ views.folder = async v => {
   }) : F.cuts.map(c => `<div class="card cut ${picked.has(c.id) ? 'sel' : ''}"><button class="open" data-a="openCut" data-id="${c.id}"><img class="pic" alt="" src="${c.thumb}"><span class="meta" style="display:block"><b>${esc(c.name)}</b></span></button><button class="ck" role="checkbox" aria-checked="${picked.has(c.id)}" data-a="ck" data-id="${c.id}" aria-label="${esc(c.name)} 선택"><span>${ic('check')}</span></button></div>`);
   app.innerHTML = topbar(F.f.name, true) + `<main class="scroll"><div class="wrap"><div class="seg" style="max-width:420px"><button data-a="tab" data-t="photos" aria-pressed="${tab === 'photos'}">사진 ${F.photos.length}</button><button data-a="tab" data-t="cuts" aria-pressed="${tab === 'cuts'}">컷 ${F.cuts.length}</button></div>${tempNote()}`
     + (old.length ? `<div class="warn"><span>보정이 바뀐 사진 ${old.length}장의 컷이 예전 상태예요.</span><button class="btn s" data-a="rebuild">컷 다시 만들기</button></div>` : '')
+    + (tab === 'photos' && uncut().length ? `<p class="next">${ic('crop')}<span>다음 단계: 문제를 잘라 <b>컷</b>으로 담으면 저장·출력할 수 있어요.</span></p>` : '')
     + (cards.length ? `<div class="grid">${cards.join('')}</div>` : tab === 'photos' ? `<div class="empty"><h2>사진을 올려 주세요</h2><p>여러 장을 한 번에 고르거나, 이어서 촬영할 수 있어요.</p></div>` : `<div class="empty"><h2>아직 담은 컷이 없어요</h2><p>${F.photos.length ? '사진을 열어 문제를 자르면 여기에 모입니다.' : '먼저 사진을 올려 주세요.'}</p></div>`)
-    + `<div style="margin-top:22px">${badge}</div></div></main>` + (tab === 'cuts' && F.cuts.length ? '<div class="bar" id="cutbar"></div>' : `<div class="bar"><button class="btn" data-a="shoot">${ic('camera')}촬영</button><button class="btn p" data-a="pick">${ic('image')}사진 선택</button></div>`); cutbar();
+    + `<div style="margin-top:22px">${badge}</div></div></main>` + (tab === 'cuts' && F.cuts.length ? '<div class="bar" id="cutbar"></div>' : !F.photos.length ? `<div class="bar"><button class="btn" data-a="shoot">${ic('camera')}촬영</button><button class="btn p" data-a="pick">${ic('image')}사진 선택</button></div>`
+      : `<div class="bar"><button class="btn ib2" data-a="shoot" aria-label="촬영해서 사진 추가">${ic('camera')}</button><button class="btn ib2" data-a="pick" aria-label="사진 선택해서 추가">${ic('image')}</button>${uncut().length ? `<button class="btn p" data-a="nextCrop">${ic('crop')}문제 자르기</button>` : `<button class="btn p" data-a="tab" data-t="cuts">컷 ${F.cuts.length}개 보기</button>`}</div>`); cutbar();
 };
+// 아직 컷을 담지 않은 사진
+const uncut = () => F.photos.filter(p => !F.cuts.some(c => c.photoId === p.id));
+acts.nextCrop = () => { const p = uncut()[0]; if (p) go({ n: 'edit', folder: view.id, photo: p.id, tool: 'crop' }); };
 function cutbar() { const b = $('#cutbar'), n = picked.size, all = n === F.cuts.length; if (b) b.innerHTML = `<button class="btn" data-a="ckAll">${all ? '선택 해제' : '전체 선택'}</button>${n ? `<button class="btn ib2" data-a="cutsMenu" aria-label="선택한 컷 메뉴">${ic('dots')}</button>` : ''}<button class="btn" data-a="saveCuts" ${n ? '' : 'disabled'}>${ic('file')}저장</button><button class="btn p" data-a="out" ${n ? '' : 'disabled'}>${ic('print')}${n ? `${n}개 ` : ''}출력</button>`; }
 const ckDraw = () => { document.querySelectorAll('.ck').forEach(b => { const on = picked.has(b.dataset.id); b.setAttribute('aria-checked', on); b.parentNode.classList.toggle('sel', on); }); cutbar(); };
 acts.ck = b => { const i = b.dataset.id; picked.has(i) ? picked.delete(i) : picked.add(i); ckDraw(); };
@@ -549,7 +554,7 @@ const HINTS = {
 const snap = p => ({ rot: p.rot, pts: p.pts.map(a => a.slice()), whole: p.whole, conf: p.conf, filter: { ...p.filter }, strokes: p.strokes.slice(), boxes: p.boxes.map(b => ({ ...b })) });
 views.edit = async v => {
   await loadFolder(v.folder); const i = F.photos.findIndex(p => p.id === v.photo), photo = F.photos[i]; if (!photo) return go2folder();
-  ed = { photo, i, tab: photo.conf < .55 && !photo.whole && !photo.edited ? 'corner' : 'auto', show: 'clean', adj: 'white', v: { s: 1, x: 0, y: 0 }, size: [1, 1], ptr: new Map(), tool: 'h', brush: pref('psc-brush') * 1 || 28, hist: [], fut: [], last: snap(photo), hints: new Map(), sel: null, base: mkCanvas(1, 1), disp: mkCanvas(1, 1), soft: mkCanvas(1, 1), softKey: '', busy: 0 };
+  ed = { photo, i, tab: v.tool || (photo.conf < .55 && !photo.whole && !photo.edited ? 'corner' : 'auto'), show: 'clean', adj: 'white', v: { s: 1, x: 0, y: 0 }, size: [1, 1], ptr: new Map(), tool: 'h', brush: pref('psc-brush') * 1 || 28, hist: [], fut: [], last: snap(photo), hints: new Map(), sel: null, base: mkCanvas(1, 1), disp: mkCanvas(1, 1), soft: mkCanvas(1, 1), softKey: '', busy: 0 };
   const e = ed;
   app.innerHTML = `<header class="top et"><button class="ib" data-a="back" aria-label="뒤로">${ic('back')}</button><button class="ib" data-a="undo" aria-label="실행 취소" disabled>${ic('undo')}</button><button class="ib" data-a="redo" aria-label="다시 실행" disabled>${ic('redo')}</button>
     <div class="status"><span class="busy" hidden></span><span id="toast" role="status" aria-live="polite"></span><span class="idle"><b class="nm">${esc(photo.name)}</b><span class="saved">${Store.temporary ? '임시 보관' : '자동 저장'}</span></span></div><button class="btn s p" data-a="done">완료</button></header>
@@ -747,7 +752,10 @@ async function putCuts(b, next) {
 }
 acts.put = b => putCuts(b, true);
 // 완료: 박스가 있는데 컷이 없거나 예전 상태면 컷을 담고, 폴더로 돌아간다
-acts.done = b => { const e = ed, p = e.photo; if (e.orig && p.boxes.length && (p.rev !== p.cutsRev || !F.cuts.some(c => c.photoId === p.id))) return putCuts(b, false); go({ n: 'folder', id: view.folder, tab: F.cuts.length ? 'cuts' : 'photos' }); };
+acts.done = async b => { const e = ed, p = e.photo; if (e.orig && p.boxes.length && (p.rev !== p.cutsRev || !F.cuts.some(c => c.photoId === p.id))) return putCuts(b, false);
+  // 문제를 자르지 않고 끝내려 하면 다음에 할 일을 알려 준다
+  if (e.orig && !p.boxes.length && !F.cuts.some(c => c.photoId === p.id)) { const v = await ask({ title: '문제를 잘라 컷으로 담을까요?', text: '컷으로 담아야 저장하거나 A4로 출력할 수 있어요.', vertical: true, acts: [['문제 자르기', 'crop', 'p'], ['페이지 전체를 컷 하나로 담기', 'whole'], ['나중에 하기', 'later']] }); if (ed !== e || !v) return; if (v === 'crop') return setTab('crop'); if (v === 'whole') return putCuts(b, false); }
+  go({ n: 'folder', id: view.folder, tab: F.cuts.length ? 'cuts' : 'photos' }); };
 /* ---------- 캔버스 조작: 확대·이동·모서리·브러시·박스 ---------- */
 function fit() { const e = ed, r = e.stage.getBoundingClientRect(), [w, h] = e.size, m = e.tab === 'corner' ? 30 : 14, low = matchMedia('(pointer:fine)').matches ? 52 : 0; if (!r.width) return; const s = Math.max(.01, Math.min((r.width - m * 2) / w, (r.height - low - m * 2) / h)); e.fit = s; e.v = { s, x: (r.width - w * s) / 2, y: (r.height - low - h * s) / 2 }; place(); }
 function place() {

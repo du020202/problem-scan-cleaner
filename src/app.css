@@ -178,3 +178,5 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .tx textarea{width:100%;min-height:120px;resize:vertical;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:10px 12px;font:inherit;font-size:16px;line-height:1.55}
 .tx textarea:focus{outline:2px solid var(--pri);outline-offset:1px}.tx .btn{justify-self:start}
 @media (min-width:840px){.tx{grid-template-columns:1fr 1fr;align-items:start}.tx h2,.tx .btn{grid-column:1/3}}
+
+.next{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:14px;padding:12px 14px;margin:12px 0;font-size:15px}.next svg{flex:none;width:22px;height:22px;color:var(--pri)}
