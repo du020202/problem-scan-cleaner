@@ -545,7 +545,7 @@ function engineFactory() {
         const p = []; for (let y = c.y0; y < c.y1; y += 2) { let s = -1, e = -1; for (let x = c.x0; x <= c.x1 + 3; x++) { const on = x < c.x1 && (lab[y * w + x] === c.id || (y + 1 < h && lab[(y + 1) * w + x] === c.id)); if (on) { if (s < 0) s = x; e = x; } else if (s >= 0 && x - e > 3) { p.push(f((s + .5) / w), f((y + 1) / h), f((e + .5) / w), f((y + 1) / h)); s = -1; } } }
         return { k: r.kind[c.id], x: c.x0 / w, y: c.y0 / h, w: (c.x1 - c.x0) / w, h: (c.y1 - c.y0) / h, p };
       });
-      return { items, boxes: r.boxes, pen: 5 / Math.max(w, h) };
+      return { items, th: r.H / h, boxes: r.boxes, pen: 5 / Math.max(w, h) };
     }
     if (op === 'close') { full = small = mid = null; return 1; }
     throw new Error('unknown op ' + op);
