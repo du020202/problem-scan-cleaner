@@ -20,12 +20,12 @@ python3 build.py
 node tests/engine.test.js
 node tests/fixtures.js /tmp/fx
 mkdir -p /tmp/shots
-node tests/app.test.js /tmp/fx /tmp/shots flow   # flow | persist | blocked | wide
+node tests/app.test.js /tmp/fx /tmp/shots flow   # flow | persist | blocked | wide | m2
 ```
 
 ## 진행 상황
 - [x] M1: 폴더, 업로드·촬영, 보정, 지우개, 수동 박스, PNG 저장
-- [ ] M2: 자동 문제 박스, 컷 선택, ZIP
+- [x] M2: 자동 문제 박스, 손글씨 골라 지우기, 글줄 방향 회전 제안, 컷 선택·이동, ZIP
 - [ ] M3: A4 자동 배치, 인쇄, PDF
 - [ ] M4: 다듬기, 스토어 요건
 

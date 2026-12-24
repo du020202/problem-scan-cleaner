@@ -15,7 +15,7 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
       const src = grab(img, img.width, img.height), t = performance.now(), det = E.detect(E.halve(src, 400)), t1 = performance.now();
       const err = Math.max(...det.pts.map((p, i) => Math.hypot((p[0] - S.corners[i][0]) * src.w, (p[1] - S.corners[i][1]) * src.h))) / Math.max(src.w, src.h);
       const wp = E.warp(src, S.corners.map(([x, y]) => [x * src.w, y * src.h]), 3000), t2 = performance.now();
-      const res = E.clean(wp, { mode: 'gray', white: 50, red: 60, blue: 60, pencil: 50 }), t3 = performance.now();
+      const res = E.clean(wp, { mode: 'gray', white: 50, red: 60, blue: 60, pencil: 70 }), t3 = performance.now();
       const T = [S.print, S.pen, S.pencil].map(c => grab(c, wp.w, wp.h).data), d = res.data, n = wp.w * wp.h;
       let bg = 0, bn = 0, penN = 0, penOk = 0, pcN = 0, pcOk = 0, prN = 0, prOk = 0, ovN = 0, ovOk = 0;
       const near = i => { for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) { const k = (i + y * wp.w + x) * 4; if (k >= 0 && k < d.length && d[k] < 150) return true; } return false; };
@@ -49,6 +49,16 @@ const { chromium } = require('playwright'), fs = require('fs'), path = require('
       return { conf: r.conf, cut: 100 * Math.max(...r.pts.map((p, i) => { const t = S.corners[i], sx = i === 0 || i === 3 ? 1 : -1, sy = i < 2 ? 1 : -1; return Math.max((p[0] - Math.max(0, Math.min(1, t[0]))) * sx, (p[1] - Math.max(0, Math.min(1, t[1]))) * sy); })) };
     }, [seed, o]);
     const ok = r.cut < 1.5; if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', name, seed, `conf=${r.conf.toFixed(2)} 잘린 폭=${r.cut.toFixed(1)}%`);
+  }
+  // 인쇄 줄 분석: 문제 6개, 연필은 손글씨 후보, 네 방향 회전 판단
+  if (!process.argv[3] || /[1-4]/.test(process.argv[3])) for (const seed of (process.argv[3] || '1,2,3,4').split(',').map(Number)) {
+    const r = await pg.evaluate(seed => {
+      const S = makeSheet(seed), c = S.photo, E = engineFactory(), P = { mode: 'gray', white: 55, red: 60, blue: 60, pencil: 0 }, src = { w: c.width, h: c.height, data: c.getContext('2d').getImageData(0, 0, c.width, c.height).data };
+      let s = E.halve(E.warp(src, S.corners.map(([x, y]) => [x * c.width, y * c.height]), 3000), 1700); const a = E.analyze(s, P), g = t => { const k = document.createElement('canvas'); k.width = s.w; k.height = s.h; const x = k.getContext('2d'); x.drawImage(t, 0, 0, s.w, s.h); return x.getImageData(0, 0, s.w, s.h).data; }, A = g(S.print), B = g(S.pencil);
+      let pn = 0, pw = 0, hn = 0, ho = 0; for (let i = 0; i < a.lab.length; i++) if (a.lab[i]) { const k = a.kind[a.lab[i]]; if (A[i * 4] < 90) { pn++; pw += k === 2; } else if (B[i * 4] < 190 && A[i * 4] > 250) { hn++; ho += k === 2; } }
+      const turns = []; for (let t = 0; t < 4; t++) { turns.push(E.orient(s, P).turn); s = E.turn90(s); } return { boxes: a.boxes.length, printWrong: 100 * pw / pn, hand: 100 * ho / hn, turns: turns.join() };
+    }, seed);
+    const ok = r.boxes === 6 && r.printWrong < 1 && r.hand > 95 && r.turns === '0,270,180,90'; if (!ok) bad++; console.log(ok ? 'PASS' : 'FAIL', '분석', seed, `문제 ${r.boxes}개, 인쇄를 손글씨로 착각 ${r.printWrong.toFixed(1)}%, 손글씨 찾음 ${r.hand.toFixed(1)}%, 회전 ${r.turns}`);
   }
   await b.close(); process.exit(bad ? 1 : 0);
 })();

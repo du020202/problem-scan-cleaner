@@ -53,8 +53,9 @@ function engineFactory() {
       let nx = m[1] * v + m[2] + m[0] * .5 / W, ny = m[4] * v + m[5] + m[3] * .5 / W, nw = m[7] * v + 1 + m[6] * .5 / W;
       const ax = m[0] / W, ay = m[3] / W, aw = m[6] / W;
       for (let x = 0; x < W; x++, o += 4) {
-        const fx = clamp(nx / nw - .5, 0, sw - 1.001), fy = clamp(ny / nw - .5, 0, sh - 1.001);
+        const px = nx / nw - .5, py = ny / nw - .5, fx = clamp(px, 0, sw - 1.001), fy = clamp(py, 0, sh - 1.001);
         nx += ax; ny += ay; nw += aw;
+        if (px < -1 || py < -1 || px > sw || py > sh) { out[o] = out[o + 1] = out[o + 2] = out[o + 3] = 255; continue; } // 사진 밖은 흰 종이
         const ix = fx | 0, iy = fy | 0, u = fx - ix, t = fy - iy, p = iy * row + ix * 4;
         const a = (1 - u) * (1 - t), b = u * (1 - t), c = (1 - u) * t, d = u * t;
         out[o] = s[p] * a + s[p + 4] * b + s[p + row] * c + s[p + row + 4] * d;
@@ -209,9 +210,9 @@ function engineFactory() {
       const c = score(refine(q), rg.area);
       if (c && (!best || c.s > best.s)) best = c;
     }
-    if (!best || best.s < .4) return { pts: [[0, 0], [1, 0], [1, 1], [0, 1]], conf: best ? best.s : 0 };
+    if (!best || best.s < .4) return { pts: [[0, 0], [1, 0], [1, 1], [0, 1]], conf: best ? best.s : 0, whole: true };
     // 사진 전체와 거의 같은 사각형이면 종이 끝을 본 것이 아니므로 사용자 확인을 받는다
-    if (best.q.every(p => Math.min(p[0], w - 1 - p[0]) < w * .03 && Math.min(p[1], h - 1 - p[1]) < h * .03)) best.s = Math.min(best.s, .5);
+    if (best.q.every(p => Math.min(p[0], w - 1 - p[0]) < w * .03 && Math.min(p[1], h - 1 - p[1]) < h * .03)) return { pts: [[0, 0], [1, 0], [1, 1], [0, 1]], conf: Math.min(best.s, .5), whole: true };
     return { pts: best.q.map(([x, y]) => [clamp((x + .5) / w, 0, 1), clamp((y + .5) / h, 0, 1)]), conf: Math.min(1, best.s) };
 
     function normal(a, b) { const L = dist(a, b) || 1; return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; } // 안쪽 방향
@@ -344,51 +345,40 @@ function engineFactory() {
         for (const [X, Y] of [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]]) if (X >= 0 && Y >= 0 && X < w && Y < h && (X < B || Y < B || X >= w - B || Y >= h - B)) hit(Y * w + X);
       }
     }
-    // 연필·얼룩: 충분히 진한 핵심에서 몇 픽셀 안쪽만 남긴다
-    let keep = null;
+    // 인쇄가 흐린 사진은 검정 기준을 끌어올려 또렷하게 한다
+    const hist = new Float64Array(256); let inkN = 0;
+    for (let i = 0; i < n; i++) if (L[i] < 205) { hist[L[i]]++; inkN++; }
+    let p10 = 0; for (let k = 0; p10 < 205 && k + hist[p10] < inkN * .12; p10++) k += hist[p10];
+    const black = clamp(p10 - 12, 45, 125);
+    // 연한 연필·얼룩: 이어진 덩어리마다 진하기를 재어, 연한 덩어리는 통째로 지운다.
+    // 픽셀마다 자르면 흐린 인쇄 글씨가 반쯤 갉아먹히므로 덩어리 단위로만 판단한다
+    let drop = null;
     if (p.pencil > 0) {
-      const T = 205 - p.pencil * 1.45, R = Math.max(1.5, 4.5 * scale), minA = Math.max(3, Math.round(14 * scale * scale)), specks = [];
-      const seed = new Uint8Array(n); for (let i = 0; i < n; i++) seed[i] = L[i] < T ? 1 : 0;
-      const st = new Int32Array(n), D = new Float32Array(n).fill(1e6);
-      for (let i = 0; i < n; i++) if (seed[i] === 1) {
-        let hd = 0, tl = 0, dark = 255; st[tl++] = i; seed[i] = 2;
+      const T = 225 - p.pencil * 1.35, st = new Int32Array(n); drop = new Uint8Array(n); const specks = [], big = new Uint8Array(n);
+      for (let i = 0; i < n; i++) if (!drop[i] && L[i] < 228) {
+        let hd = 0, tl = 0; const hs = new Uint32Array(8); st[tl++] = i; drop[i] = 1; // 1=방문
         while (hd < tl) {
-          const a = st[hd++], x = a % w; if (L[a] < dark) dark = L[a];
-          for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) {
-            const X = x + xx, j = a + yy * w + xx; if (X < 0 || X >= w || j < 0 || j >= n) continue;
-            if (seed[j] === 1) { seed[j] = 2; st[tl++] = j; }
-          }
+          const a = st[hd++], x = a % w; hs[0] += L[a] < T ? 1 : 0; hs[1] += L[a] < T - 25 ? 1 : 0;
+          for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) { const X = x + xx, j = a + yy * w + xx; if (X >= 0 && X < w && j >= 0 && j < n && !drop[j] && L[j] < 228) { drop[j] = 1; st[tl++] = j; } }
         }
-        if (tl >= minA || dark < T * .6) for (let k = 0; k < tl; k++) D[st[k]] = 0;
-        else specks.push(st.slice(0, tl));
+        const small = tl < 90 * scale * scale, keep = hs[0] > tl * .22 || hs[1] > tl * .1;
+        if (small && keep) specks.push(st.slice(0, tl)); else if (!keep) for (let k = 0; k < tl; k++) drop[st[k]] = 2; else for (let k = 0; k < tl; k++) big[st[k]] = 1;
       }
-      const spread = () => {
-        for (let y = 0; y < h; y++) for (let x = 0, i = y * w; x < w; x++, i++) {
-          let d = D[i]; if (!d) continue;
-          if (x && D[i - 1] + 1 < d) d = D[i - 1] + 1;
-          if (y) { if (D[i - w] + 1 < d) d = D[i - w] + 1; if (x && D[i - w - 1] + 1.41 < d) d = D[i - w - 1] + 1.41; if (x < w - 1 && D[i - w + 1] + 1.41 < d) d = D[i - w + 1] + 1.41; }
-          D[i] = d;
-        }
-        for (let y = h - 1; y >= 0; y--) for (let x = w - 1, i = y * w + x; x >= 0; x--, i--) {
-          let d = D[i]; if (!d) continue;
-          if (x < w - 1 && D[i + 1] + 1 < d) d = D[i + 1] + 1;
-          if (y < h - 1) { if (D[i + w] + 1 < d) d = D[i + w] + 1; if (x && D[i + w - 1] + 1.41 < d) d = D[i + w - 1] + 1.41; if (x < w - 1 && D[i + w + 1] + 1.41 < d) d = D[i + w + 1] + 1.41; }
-          D[i] = d;
-        }
-      };
-      spread();
-      // 소수점·마침표 보호: 작은 점이라도 진한 글자 바로 곁에 있으면 남긴다
-      const near = specks.filter(c => D[c[0]] < 26 * scale);
-      if (near.length) { for (const c of near) for (const i of c) D[i] = 0; spread(); }
-      keep = D; keep.R = R;
+      // 작은 점은 진하면 소수점·마침표로 보고 남긴다. 글자 곁이 아닌 아주 작은 점만 티끌로 지운다
+      const R = Math.round(26 * scale);
+      for (const c of specks) {
+        if (c.length > 12 * scale * scale) continue; const i = c[0], x = i % w, y = (i - x) / w; let near = false;
+        for (let Y = Math.max(0, y - R); Y <= Math.min(h - 1, y + R) && !near; Y += 2) for (let X = Math.max(0, x - R); X <= Math.min(w - 1, x + R); X += 2) if (big[Y * w + X]) { near = true; break; }
+        if (!near) for (const j of c) drop[j] = 2;
+      }
     }
     // 톤 곡선과 출력
-    const wp = p.mode === 'bw' ? 205 - p.white * .35 : 252 - p.white * .55, bp = p.mode === 'bw' ? wp - 55 : 45, lut = new Uint8ClampedArray(256);
+    const wp = p.mode === 'bw' ? 205 - p.white * .35 : 252 - p.white * .55, bp = p.mode === 'bw' ? wp - 55 : black, lut = new Uint8ClampedArray(256);
     for (let i = 0; i < 256; i++) lut[i] = (i - bp) * 255 / (wp - bp);
-    const out = nr, KR = keep ? keep.R : 0;
+    const out = nr;
     for (let i = 0, q = 0; i < n; i++, q += 4) {
       let v = lut[L[i]];
-      if (keep && keep[i] > KR) v = 255;
+      if (drop && drop[i] === 2) v = 255;
       if (p.mode === 'color' && !mask[i] && v < 255) {
         const k = L[i] ? v / L[i] : 0; out[q] = nr[q] * k; out[q + 1] = nr[q + 1] * k; out[q + 2] = nr[q + 2] * k;
       } else out[q] = out[q + 1] = out[q + 2] = v;
@@ -397,20 +387,169 @@ function engineFactory() {
     return { w, h, data: out };
   }
 
+  /* ---------- 글자 분석: 인쇄 줄 · 손글씨 후보 · 문제 박스 ----------
+     인쇄와 연필은 밝기나 색으로 나뉘지 않는 사진이 많다. 대신 인쇄의 규칙성(고른 글자 높이, 곧은 줄)을 본다. */
+  const med = a => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
+  function analyze(img, params) {
+    const g = clean(img, { ...params, mode: 'gray', pencil: 0 }), { w, h, data } = g, n = w * h, lab = new Int32Array(n), st = new Int32Array(n), cs = [];
+    const S = Math.max(w, h) / 1700;
+    for (let i = 0; i < n; i++) if (!lab[i] && data[i * 4] < 185) {
+      const id = cs.length + 1; let hd = 0, tl = 0, x0 = w, y0 = h, x1 = 0, y1 = 0; st[tl++] = i; lab[i] = id;
+      while (hd < tl) {
+        const a = st[hd++], x = a % w, y = (a - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        for (let yy = -1; yy <= 1; yy++) for (let xx = -1; xx <= 1; xx++) { const X = x + xx, j = a + yy * w + xx; if (X >= 0 && X < w && j >= 0 && j < n && !lab[j] && data[j * 4] < 185) { lab[j] = id; st[tl++] = j; } }
+      }
+      cs.push({ id, x0, y0, x1: x1 + 1, y1: y1 + 1, area: tl, ok: tl >= 5 * S * S });
+    }
+    const box = (l, k) => ({ x0: Math.min(...l.map(c => c.x0)), y0: Math.min(...l.map(c => c.y0)), x1: Math.max(...l.map(c => c.x1)), y1: Math.max(...l.map(c => c.y1)), ...k });
+    const group = (list, join) => { // 합집합 찾기
+      const p = list.map((_, i) => i), f = i => { while (p[i] !== i) i = p[i] = p[p[i]]; return i; };
+      const o = list.map((c, i) => i).sort((a, b) => list[a].x0 - list[b].x0), mw = Math.max(0, ...list.map(c => c.x1 - c.x0));
+      for (let a = 0; a < o.length; a++) for (let b = a + 1; b < o.length && list[o[b]].x0 - list[o[a]].x0 < mw + 90 * S; b++) if (join(list[o[a]], list[o[b]])) p[f(o[a])] = f(o[b]);
+      const m = new Map(); list.forEach((c, i) => { const r = f(i); m.has(r) ? m.get(r).push(c) : m.set(r, [c]); }); return [...m.values()];
+    };
+    const near = (c, l, d) => c.x1 > l.x0 - d && c.x0 < l.x1 + d && c.y1 > l.y0 - d && c.y0 < l.y1 + d;
+    // 1) 자모 → 글자: 글자만 한 조각끼리 겹치거나 아주 가까우면 묶는다
+    const part = cs.filter(c => c.ok && c.y1 - c.y0 < 75 * S && c.x1 - c.x0 < 95 * S && (c.y1 - c.y0) < 60 * S + 15);
+    const glyphs = group(part, (a, b) => {
+      const gx = Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1), gy = Math.max(a.y0, b.y0) - Math.min(a.y1, b.y1), hh = Math.max(a.y1, b.y1) - Math.min(a.y0, b.y0), ww = Math.max(a.x1, b.x1) - Math.min(a.x0, b.x0);
+      const m = Math.max(a.y1 - a.y0, b.y1 - b.y0, a.x1 - a.x0, b.x1 - b.x0); return gx <= 1 * S && gy <= m * .35 && hh < m * 1.7 && ww < m * 1.7;
+    }).map(l => box(l, { l })).map(b => ({ ...b, h: b.y1 - b.y0, w: b.x1 - b.x0, cy: (b.y0 + b.y1) / 2 }));
+    // 2) 글자 → 줄: 높이가 비슷하고 나란한 이웃을 잇는다
+    const tall = glyphs.filter(c => c.h >= 8 * S && c.w < c.h * 3.2);
+    let lines = group(tall, (a, b) => { const hh = Math.max(a.h, b.h); return Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1) < hh * 1.25 && Math.abs(a.cy - b.cy) < hh * .34 && Math.min(a.h, b.h) > hh * .55; }).map(l => {
+      l.sort((a, b) => a.x0 - b.x0); const H = med(l.map(c => c.h)), k = l.length; let sx = 0, sy = 0, xx = 0, xy = 0; for (const c of l) { const x = (c.x0 + c.x1) / 2; sx += x; sy += c.cy; xx += x * x; xy += x * c.cy; }
+      const d = k * xx - sx * sx, m = k > 2 && d ? (k * xy - sx * sy) / d : 0, q = (sy - m * sx) / k, res = med(l.map(c => Math.abs(c.cy - m * (c.x0 + c.x1) / 2 - q))) / H, dev = med(l.map(c => Math.abs(c.h - H))) / H;
+      return box(l, { l, H, k, m, res, dev });
+    });
+    const good = lines.filter(l => l.k >= 5 && l.dev < .16 && l.res < .1 && Math.abs(l.m) < .2);
+    const w8 = good.flatMap(l => l.l.map(() => l.H)), H = med(w8) || 0; // 인쇄 글자 높이
+    const kind = new Uint8Array(cs.length + 1); // 0 모름, 1 인쇄, 2 손글씨
+    if (!H) return { w, h, cs, lab, kind, lines: [], figs: [], H, slope: 0, boxes: [] };
+    let print = good.filter(l => l.H > H * .55 && l.H < H * 1.9);
+    const slope = med(print.flatMap(l => l.l.map(() => l.m)));
+    const mid = (l, x) => l.m * (x - (l.x0 + l.x1) / 2) + (l.y0 + l.y1) / 2; // x 위치에서 줄의 가운데 높이
+    // 짧은 줄은 크기가 비슷하고 바로 위아래 인쇄 줄과 왼쪽이 맞을 때만 인쇄로 본다
+    for (let it = 0; it < 2; it++) for (const l of lines) if (!print.includes(l) && l.k >= 2 && l.dev < .3 && l.res < .2 && l.H > H * .7 && l.H < H * 1.3 && l.y1 - l.y0 < H * 1.7 && print.some(q => Math.abs(q.x0 - l.x0) < H * 1.4 && Math.min(Math.abs(q.y1 - l.y0), Math.abs(l.y1 - q.y0)) < H * 1.1)) { l.m = slope; print.push(l); }
+    for (const l of lines) if (!print.includes(l) && l.k >= 3 && l.dev < .3 && l.res < .2 && l.H > H * .65 && l.H < H * 1.25 && print.some(q => l.x0 > q.x0 - H && l.x1 < q.x1 + H && l.y0 > q.y0 && l.y0 - q.y1 < H * .95 && l.y0 - q.y1 > -H * .2)) { l.m = slope; print.push(l); }
+    // 번호나 획이 붙은 글자처럼 줄에 이어진 조각을 줄에 넣는다
+    const inBand = (c, l, t) => { const m = mid(l, (c.x0 + c.x1) / 2); return c.y0 > m - l.H * (.5 + t) && c.y1 < m + l.H * (.5 + t) && c.y1 - c.y0 > l.H * .45; };
+    for (let it = 0; it < 4; it++) for (const c of cs) {
+      if (!c.ok || c.y1 - c.y0 < H * .45 || c.y1 - c.y0 > H * 1.7 || c.x1 - c.x0 > H * 9) continue;
+      for (const l of print) { const L = l.x0 - c.x1, R = c.x0 - l.x1; if (((L > -2 && L < l.H * (c.x1 - c.x0 < l.H * 1.3 ? 1.9 : .8)) || (R > -2 && R < l.H * .8)) && inBand(c, l, .32)) { if (print.some(q => q !== l && c.x0 >= q.x0 - 1 && c.x1 <= q.x1 + 1 && inBand(c, q, .4))) continue; const nx = (Math.min(l.x0, c.x0) + Math.max(l.x1, c.x1)) / 2, d = mid(l, nx) - (l.y0 + l.y1) / 2; l.x0 = Math.min(l.x0, c.x0); l.x1 = Math.max(l.x1, c.x1); l.y0 += d; l.y1 += d; l.k++; } }
+    }
+    // 획이 덧그어져 끊긴 같은 줄을 다시 잇는다(사이를 메우는 조각이 있을 때만: 단 사이는 잇지 않는다)
+    for (let i = 0; i < print.length; i++) for (let j = 0; j < print.length; j++) { const p = print[i], q = print[j]; if (i === j || !p || !q || q.x0 < p.x1 - H * .5 || q.x0 - p.x1 > H * 5) continue; const x = (p.x1 + q.x0) / 2; if (Math.abs(mid(p, x) - mid(q, x)) < H * .35 && (q.x0 - p.x1 < H * .4 || cs.some(c => c.ok && c.x1 - c.x0 > (q.x0 - p.x1) * .6 && c.x0 < x && c.x1 > x && inBand(c, p, .4)))) { p.x1 = Math.max(p.x1, q.x1); p.y0 = Math.min(p.y0, q.y0); p.y1 = Math.max(p.y1, q.y1); p.k += q.k; print.splice(j, 1); if (j < i) i--; j = -1; } }
+    const inLine = (c, l) => { const cx = (c.x0 + c.x1) / 2, m = mid(l, cx); return cx > l.x0 - l.H * .7 && cx < l.x1 + l.H * .7 && c.y0 > m - l.H * .85 && c.y1 < m + l.H * .85; };
+    const run = (c, k) => { // 거의 곧은 가장 긴 가로·세로 선
+      let bh = 0, bv = 0; const on = (x, y) => x < w && y < h && lab[y * w + x] === k;
+      for (let y = c.y0; y < c.y1; y++) { let t = 0, gap = 0; for (let x = c.x0; x < c.x1; x++) if (on(x, y) || on(x, y + 1)) { t += 1 + gap; gap = 0; if (t > bh) bh = t; } else if (++gap > 2) t = gap = 0; }
+      for (let x = c.x0; x < c.x1; x++) { let t = 0, gap = 0; for (let y = c.y0; y < c.y1; y++) if (on(x, y) || on(x + 1, y)) { t += 1 + gap; gap = 0; if (t > bv) bv = t; } else if (++gap > 2) t = gap = 0; }
+      return [bh, bv];
+    };
+    // 상자: 테두리 네 변 가운데 세 변 이상이 채워져 있다(기운 사진을 감안해 변마다 띠로 본다)
+    const framed = (c, k) => {
+      const cw = c.x1 - c.x0, ch = c.y1 - c.y0, bx = Math.max(2, Math.round(cw * .07 + ch * .03)), by = Math.max(2, Math.round(ch * .07 + cw * .03)); let sides = 0;
+      for (const [horiz, from, to] of [[1, c.y0, c.y0 + by], [1, c.y1 - by, c.y1], [0, c.x0, c.x0 + bx], [0, c.x1 - bx, c.x1]]) { let hit = 0; const len = horiz ? cw : ch; for (let t = 0; t < len; t++) for (let v = from; v < to; v++) if ((horiz ? lab[v * w + c.x0 + t] : lab[(c.y0 + t) * w + v]) === k) { hit++; break; } if (hit > len * .78) sides++; } return sides >= 3;
+    };
+    // 가늘고 긴 조각이 자로 그은 듯 곧은가
+    const straight = (c, k, horiz) => {
+      const P = []; if (horiz) for (let x = c.x0; x < c.x1; x += 2) { let s = 0, m = 0; for (let y = c.y0; y < c.y1; y++) if (lab[y * w + x] === k) { s += y; m++; } if (m) P.push([x, s / m]); } else for (let y = c.y0; y < c.y1; y += 2) { let s = 0, m = 0; for (let x = c.x0; x < c.x1; x++) if (lab[y * w + x] === k) { s += x; m++; } if (m) P.push([y, s / m]); }
+      let sx = 0, sy = 0, xx = 0, xy = 0; const N = P.length; for (const [x, y] of P) { sx += x; sy += y; xx += x * x; xy += x * y; } const B = (N * xy - sx * sy) / (N * xx - sx * sx || 1), A = (sy - B * sx) / N, e = P.map(p => Math.abs(p[1] - A - B * p[0])).sort((a, b) => a - b); return e[Math.floor(N * .9)] < Math.max(1.6, H * .07);
+    };
+    // 컴퍼스로 그린 듯한 원
+    const round = (c, k) => { const cw = c.x1 - c.x0, ch = c.y1 - c.y0; if (Math.abs(cw - ch) > cw * .18) return false; const R = (cw + ch) / 4, X = (c.x0 + c.x1) / 2, Y = (c.y0 + c.y1) / 2; let on = 0; for (let y = c.y0; y < c.y1; y++) for (let x = c.x0; x < c.x1; x++) if (lab[y * w + x] === k && Math.abs(Math.hypot((x + .5 - X) * R * 2 / cw, (y + .5 - Y) * R * 2 / ch) - R) < R * .08 + 1.5) on++; return on > c.area * .92 && c.area > R * 4; };
+    const figs = [], big = [];
+    for (const c of cs) {
+      if (!c.ok) continue; const cw = c.x1 - c.x0, ch = c.y1 - c.y0, mx = Math.max(cw, ch);
+      if (print.some(l => ch < l.H * 1.7 && inLine(c, l))) { kind[c.id] = 1; continue; }
+      if (mx < H * .8) continue;
+      if (c.area > cw * ch * .55 && Math.min(cw, ch) > H * .8 && cw < H * 6) { kind[c.id] = 1; continue; } // 속이 찬 표식(답·풀이)
+      if (mx < H * 1.2) continue; const [bh, bv] = run(c, c.id);
+      const rule = (cw > H * 9 && c.area < cw * H * .3 && ch < cw * .12 && straight(c, c.id, 1)) || (ch > H * 9 && c.area < ch * H * .3 && cw < ch * .12 && straight(c, c.id, 0)), grid = bh > H * 4 && bv > H * 2.5;
+      if (rule || grid || bh > H * 9 || bv > H * 9 || (Math.min(cw, ch) > H * 1.2 && (framed(c, c.id) || round(c, c.id)))) { kind[c.id] = 1; if (!rule && bv < H * 25) { figs.push(c); big.push(c); } }
+    }
+    // 같은 크기로 나란히 반복되는 도형(숫자 카드, 보기 번호 ①②③)
+    const mids = cs.filter(c => c.ok && kind[c.id] !== 1 && c.x1 - c.x0 > H * .55 && c.y1 - c.y0 > H * .55 && c.x1 - c.x0 < H * 6).concat(big.filter(c => c.x1 - c.x0 < H * 6)), rows = [];
+    for (const c of mids) {
+      const cw = c.x1 - c.x0, ch = c.y1 - c.y0; let t = mids.filter(d => Math.abs(d.x1 - d.x0 - cw) < 2 + cw * .1 && Math.abs(d.y1 - d.y0 - ch) < 2 + ch * .1 && Math.abs(d.y1 - c.y1 - slope * (d.x1 - c.x1)) < 2 + H * .16);
+      // 옆 단의 같은 도형까지 잇지 않도록 간격이 갑자기 넓어지는 곳에서 끊는다
+      t.sort((a, b) => a.x0 - b.x0); if (t.length > 3) { const gp = t.slice(1).map((d, i) => d.x0 - t[i].x1), g = med(gp) * 1.7 + H; let a = t.indexOf(c), b = a; while (a > 0 && gp[a - 1] < g) a--; while (b < gp.length && gp[b] < g) b++; t = t.slice(a, b + 1); }
+      if (t.length < (Math.min(cw, ch) > H * 1.25 ? 3 : 4) || rows.some(q => q.has(c))) continue; rows.push(new Set(t)); const B = box(t); for (const d of t) { kind[d.id] = 1; if (!figs.includes(d)) figs.push(d); }
+      for (const d of cs) if (d.ok && d.y0 > B.y0 - H * .4 && d.y1 < B.y1 + H * .4 && d.x0 > B.x0 - H && d.x1 < B.x1 + H * 3 && d.y1 - d.y0 < Math.max(H * 1.4, ch * 1.1)) { kind[d.id] = 1; if (d.x1 > B.x1) figs.push(d); }
+    }
+    // 상자 안의 작은 글자는 인쇄로 둔다. 나머지 중 뚜렷한 것은 손글씨 후보
+    for (const c of cs) if (c.ok && !kind[c.id]) {
+      const mx = Math.max(c.x1 - c.x0, c.y1 - c.y0), inside = figs.some(f => f.x1 - f.x0 > H * 1.2 && f.y1 - f.y0 > H * 1.2 && c.x0 >= f.x0 && c.x1 <= f.x1 && c.y0 >= f.y0 && c.y1 <= f.y1);
+      if (inside) { if (mx < H * 1.1) kind[c.id] = 1; } else if (mx > H * .45) kind[c.id] = 2;
+    }
+    for (let it = 0; it < 2; it++) { const hs = cs.filter(c => kind[c.id] === 2); for (const c of cs) if (!kind[c.id] && hs.some(d => near(c, d, H * .35))) kind[c.id] = 2; }
+    return { w, h, cs, lab, kind, lines: print, figs, H, slope, boxes: questions(print, figs, H, w, h) };
+  }
+  // 문제 나누기: 단을 나누고, 본문보다 왼쪽으로 나온 줄(문제 번호)이나 넓은 여백에서 끊는다
+  function questions(lines, figs, H, w, h) {
+    const ls = lines.filter(l => l.k >= 2).sort((a, b) => a.y0 - b.y0), cols = [];
+    for (const l of ls.slice().sort((a, b) => (b.x1 - b.x0) - (a.x1 - a.x0))) { const c = cols.find(c => Math.min(c.x1, l.x1) - Math.max(c.x0, l.x0) > Math.min(c.x1 - c.x0, l.x1 - l.x0) * .4); if (c) { c.l.push(l); if (l.x1 - l.x0 < (c.x1 - c.x0) * 1.3) { c.x0 = Math.min(c.x0, l.x0); c.x1 = Math.max(c.x1, l.x1); } } else cols.push({ x0: l.x0, x1: l.x1, l: [l] }); }
+    cols.sort((a, b) => a.x0 - b.x0); const out = [];
+    for (const c of cols) {
+      c.l.sort((a, b) => a.y0 - b.y0); const left = Math.min(...c.l.map(l => l.x0)), bl = []; let cur = null;
+      c.l.forEach((l, i) => {
+        const p = c.l[i - 1], nx = c.l[i + 1], floor = p ? Math.max(p.y1, ...figs.filter(f => f.y0 > p.y0 && f.y1 < l.y0 && f.x0 < c.x1 && f.x1 > c.x0).map(f => f.y1)) : 0, gap = p ? l.y0 - p.y1 : 1e9, outd = l.x0 < left + H * .8 && ((nx && nx.x0 > l.x0 + H * .6) || (p && p.x0 > l.x0 + H * .6));
+        if (!cur || (outd && gap > H * .2) || l.y0 - floor > H * 5 || (cur.l.length === 1 && p.H > l.H * 1.4)) bl.push(cur = { l: [], out: outd }); cur.l.push(l);
+      });
+      // 바로 아래 문제에 딸린 한 줄짜리 안내문은 합친다
+      for (let i = 0; i < bl.length - 1; i++) if (bl[i].l.length === 1 && bl[i].l[0].H < H * 1.25 && bl[i + 1].l[0].y0 - bl[i].l[0].y1 < H * 1.8) { bl[i + 1].l.unshift(...bl[i].l); bl.splice(i--, 1); }
+      bl.forEach((b, i) => {
+        let x0 = Math.min(...b.l.map(l => l.x0)), y0 = Math.min(...b.l.map(l => l.y0)), x1 = Math.max(...b.l.map(l => l.x1)), y1 = Math.max(...b.l.map(l => l.y1)); const end = bl[i + 1] ? Math.min(...bl[i + 1].l.map(l => l.y0)) : h, near = y1 + H * 14;
+        const nc = cols[cols.indexOf(c) + 1], lim = nc ? nc.x0 - H * .5 : w; for (const f of figs.slice().sort((a, b) => a.x0 - b.x0)) if (f.y0 > y0 - H && f.y1 < end && f.y0 < near && f.x1 > c.x0 && f.x0 < Math.max(x1, c.x1) + H * 3.5 && f.x1 < lim && f.y1 - f.y0 < h * .5 && (f.y1 - f.y0 > H * .5 || f.x1 - f.x0 < w * .6)) { x0 = Math.min(x0, f.x0); x1 = Math.max(x1, f.x1); y1 = Math.max(y1, f.y1); }
+        if (b.l.length === 1 && y1 - y0 < H * 2.2) return; // 머리말·꼬리말
+        const pad = H * .55, B = { x0: clamp(x0 - pad, 0, w), y0: clamp(y0 - pad, 0, h), x1: clamp(x1 + pad, 0, w), y1: clamp(Math.min(y1 + pad, end - H * .1), 0, h) };
+        out.push({ x: B.x0 / w, y: B.y0 / h, w: (B.x1 - B.x0) / w, h: (B.y1 - B.y0) / h });
+      });
+    }
+    return out;
+  }
+
+  // 글줄 방향: 바로 세우려면 시계 방향으로 몇 도 돌려야 하는지(turn)와, 그 뒤 남는 기울기(tilt, 도)
+  function turn90(img) { const { w, h } = img, s = new Uint32Array(img.data.buffer, img.data.byteOffset, w * h), o = new Uint32Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) o[x * h + h - 1 - y] = s[y * w + x]; return { w: h, h: w, data: new Uint8ClampedArray(o.buffer) }; }
+  function orient(img, params) {
+    const A = analyze(img, params), B = analyze(turn90(img), params), sum = a => a.lines.reduce((t, l) => t + (l.k >= 5 ? l.k : 0), 0), sa = sum(A), sb = sum(B);
+    const side = sb > sa * 1.6, a = side ? B : A, n = Math.max(sa, sb); if (n < 12 || (!side && sa < sb * 1.6)) return { turn: 0, tilt: 0, sure: 0 };
+    // 위아래: 마침표·쉼표는 줄 아래쪽에 있고, 글줄은 왼쪽이 가지런하다
+    let up = 0, down = 0;
+    for (const c of a.cs) if (c.ok && c.x1 - c.x0 < a.H * .3 && c.y1 - c.y0 < a.H * .36) for (const l of a.lines) {
+      const cx = (c.x0 + c.x1) / 2, cy = (c.y0 + c.y1) / 2, m = l.m * (cx - (l.x0 + l.x1) / 2) + (l.y0 + l.y1) / 2; if (cx < l.x0 || cx > l.x1 + a.H || Math.abs(cy - m) > l.H * .75) continue;
+      if (a.cs.some(d => d !== c && d.ok && d.y1 - d.y0 > a.H * .4 && d.x0 < c.x1 && d.x1 > c.x0 && Math.abs((d.y0 + d.y1) / 2 - m) < l.H * .5)) continue; // 위아래에 다른 획이 있으면 글자의 일부
+      if (cy > m + l.H * .22) up++; else if (cy < m - l.H * .22) down++;
+    }
+    const sd = k => { const v = a.lines.filter(l => l.k >= 5).map(l => l[k]), c = med(v); return med(v.map(x => Math.abs(x - c))) / a.H; }, al = a.lines.length > 2 ? clamp((sd('x1') - sd('x0')) * .6, -1.5, 1.5) : 0;
+    const v = up - down + al, flip = v < -1.4; return { turn: (side ? 90 : 0) + (flip ? 180 : 0), tilt: Math.atan(a.slope) * 180 / Math.PI, sure: side || flip ? Math.abs(v) : 1, up, down, al };
+  }
+
   /* ---------- 작업 창구 ---------- */
-  let full = null, small = null;
+  let full = null, small = null, mid = null;
   function handle(op, a) {
     if (op === 'ping') return 1;
     if (op === 'detect') return detect(a.img);
     if (op === 'open') {
       const q = a.pts.map(([x, y]) => [x * a.img.w, y * a.img.h]);
-      full = warp(a.img, q, a.maxSide); small = halve(full, a.previewSide);
+      full = warp(a.img, q, a.maxSide); small = halve(full, a.previewSide); mid = null;
       return { w: full.w, h: full.h, data: full.data.slice() };
     }
     if (op === 'clean') return clean(a.preview ? small : full, a.params);
-    if (op === 'close') { full = small = null; return 1; }
+    if (op === 'orient' || op === 'analyze') {
+      mid = mid || halve(full, 1700); if (op === 'orient') return orient(mid, a.params);
+      // 조각마다 덮을 선분 목록(0~1 비율)을 만들어 보낸다: 지우개 획과 같은 방식으로 저장·회전·변형된다
+      const r = analyze(mid, a.params), { w, h, lab } = r, f = v => Math.round(v * 1e5) / 1e5;
+      const items = r.cs.filter(c => c.ok && (r.kind[c.id] !== 1 || c.y1 - c.y0 < h * .5)).map(c => {
+        const p = []; for (let y = c.y0; y < c.y1; y += 2) { let s = -1, e = -1; for (let x = c.x0; x <= c.x1 + 3; x++) { const on = x < c.x1 && (lab[y * w + x] === c.id || (y + 1 < h && lab[(y + 1) * w + x] === c.id)); if (on) { if (s < 0) s = x; e = x; } else if (s >= 0 && x - e > 3) { p.push(f((s + .5) / w), f((y + 1) / h), f((e + .5) / w), f((y + 1) / h)); s = -1; } } }
+        return { k: r.kind[c.id], x: c.x0 / w, y: c.y0 / h, w: (c.x1 - c.x0) / w, h: (c.y1 - c.y0) / h, p };
+      });
+      return { items, boxes: r.boxes, pen: 5 / Math.max(w, h) };
+    }
+    if (op === 'close') { full = small = mid = null; return 1; }
     throw new Error('unknown op ' + op);
   }
-  return { handle, detect, warp, halve, clean, squareToQuad, invert3, applyH, isConvex, orderQuad };
+  return { handle, detect, warp, halve, clean, squareToQuad, invert3, applyH, isConvex, orderQuad, analyze, orient, turn90 };
 }
 if (typeof module !== 'undefined') module.exports = engineFactory;
