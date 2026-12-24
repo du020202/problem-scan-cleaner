@@ -170,3 +170,11 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .foot .bk{flex:none;min-width:0}
 
 .chk1{display:flex;align-items:center;gap:12px;min-height:48px;margin:4px 0 2px}.chk1 input{width:22px;height:22px;flex:none;accent-color:var(--pri)}
+
+/* 글자 확인 */
+.tx{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;display:grid;gap:10px}
+.tx h2{font-size:17px;display:flex;align-items:baseline;gap:8px}.tx h2 small{font-size:13px;font-weight:400;color:var(--sub)}
+.tx img{width:100%;max-height:42vh;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px}
+.tx textarea{width:100%;min-height:120px;resize:vertical;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);padding:10px 12px;font:inherit;font-size:16px;line-height:1.55}
+.tx textarea:focus{outline:2px solid var(--pri);outline-offset:1px}.tx .btn{justify-self:start}
+@media (min-width:840px){.tx{grid-template-columns:1fr 1fr;align-items:start}.tx h2,.tx .btn{grid-column:1/3}}

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """src/ 를 합쳐 배포용 index.html 하나를 만든다. 필요: pip install fonttools brotli"""
-import base64, pathlib, re, subprocess, sys, tempfile
+import base64, gzip, pathlib, re, subprocess, sys, tempfile
 R = pathlib.Path(__file__).resolve().parent; S = R / 'src'
 read = lambda n: (S / n).read_text('utf-8')
 css, tmpl = read('app.css'), read('index.tmpl.html')
-js = '\n'.join(read(n) for n in ('engine.js', 'store.js', 'layout.js', 'pdf.js', 'backup.js', 'docx.js', 'app.js'))
+js = '\n'.join(read(n) for n in ('engine.js', 'store.js', 'layout.js', 'pdf.js', 'backup.js', 'docx.js', 'ocr.js', 'app.js'))
 js = re.sub(r"if \(typeof module !== 'undefined'\) module\.exports = \w+;\n", '', js)
 assert '</script' not in js
 # 화면 문구에 쓰인 글자 + 폴더 이름에 자주 쓰는 글자만 담는다. 그 밖의 글자는 시스템 글꼴로 표시된다
@@ -15,6 +15,11 @@ with tempfile.TemporaryDirectory() as t:
     subprocess.run([sys.executable, '-m', 'fontTools.subset', str(S / 'font/PretendardVariable.woff2'), f'--text-file={t}/c.txt', '--flavor=woff2', '--layout-features=kern', f'--output-file={out}'], check=True)
     font = base64.b64encode(out.read_bytes()).decode()
 face = "/* Pretendard © Kil Hyung-jin, SIL Open Font License 1.1 (글자 일부만 포함) */\n@font-face{font-family:'Pretendard UI';font-weight:45 920;src:url(data:font/woff2;base64,%s) format('woff2')}" % font
-html = tmpl.replace('/*FONT*/', face).replace('/*CSS*/', css).replace('/*JS*/', js)
+# 글자 인식 엔진과 언어 데이터: 실행되지 않는 데이터 블록(base64, gzip)으로 넣는다. 쓸 때만 풀린다
+V = R / 'vendor/ocr'; gz = lambda p: gzip.compress(p.read_bytes(), 9, mtime=0)
+parts = {'js-simd': gz(V / 'tesseract-core-simd-lstm.js'), 'wasm-simd': gz(V / 'tesseract-core-simd-lstm.wasm'), 'js-plain': gz(V / 'tesseract-core-lstm.js'), 'wasm-plain': gz(V / 'tesseract-core-lstm.wasm'),
+         'kor': (V / 'kor.traineddata.gz').read_bytes(), 'eng': (V / 'eng.traineddata.gz').read_bytes()}
+ocr = '<!-- Tesseract OCR (Apache-2.0): tesseract.js-core 6.1.2, 언어 데이터 kor · eng. 출처는 vendor/ocr/README.md -->\n' + '\n'.join(f'<script type="application/octet-stream" id="ocr-{k}">{base64.b64encode(v).decode()}</script>' for k, v in parts.items())
+html = tmpl.replace('/*FONT*/', face).replace('/*CSS*/', css).replace('<!--OCR-->', ocr).replace('/*JS*/', js)
 (R / 'index.html').write_text(html, 'utf-8')
-print(f'index.html {len(html.encode())/1024:.0f}KB (글꼴 {len(font)/1024:.0f}KB, {len(chars)}자)')
+print(f'index.html {len(html.encode())/1048576:.2f}MB (글자 인식 {len(ocr)/1048576:.2f}MB, 글꼴 {len(font)/1024:.0f}KB, {len(chars)}자)')

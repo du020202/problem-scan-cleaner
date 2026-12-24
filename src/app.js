@@ -94,12 +94,12 @@ async function go(v) {
   if (moving) return; moving = true;
   try {
     if (ed && !(v.n === 'edit' && ed.photo.id === v.photo)) await leaveEditor();
-    leaveOut(); view = v;
+    leaveOut(); await leaveText(); view = v;
     if (v.n !== 'home' && !sentinel) try { history.pushState(1, ''); sentinel = true; } catch (e) {}
     await views[v.n](v); showToast();
   } catch (e) { console.error(e); info('화면을 열지 못했어요', '잠시 뒤 다시 시도해 주세요.'); } finally { moving = false; }
 }
-function back() { if (view.n === 'edit') return go({ n: 'folder', id: view.folder, tab: 'photos' }); if (view.n === 'out') return go({ n: 'folder', id: view.id, tab: 'cuts' }); if (view.n === 'folder') return go({ n: 'home' }); }
+function back() { if (view.n === 'edit') return go({ n: 'folder', id: view.folder, tab: 'photos' }); if (view.n === 'out') return go({ n: 'folder', id: view.id, tab: 'cuts' }); if (view.n === 'text') return go(view.from === 'out' ? { n: 'out', id: view.id } : { n: 'folder', id: view.id, tab: 'cuts' }); if (view.n === 'folder') return go({ n: 'home' }); }
 addEventListener('popstate', () => {
   sentinel = false;
   if (modal || view.n !== 'home') try { history.pushState(1, ''); sentinel = true; } catch (e) {}
@@ -237,17 +237,17 @@ acts.cutsMenu = async () => {
 // 마지막으로 고른 형식을 기억해 다음에 맨 위 강조 버튼으로 보여 준다
 async function pickFormat(key, title, list, withOrig) {
   const k = 'psc-fmt-' + key, last = list.some(x => x[1] === pref(k)) ? pref(k) : list[0][1]; let box = null;
-  const v = await ask({ title, vertical: true, html: withOrig ? `<label class="chk1"><input type="checkbox" data-orig ${pref('psc-fmt-orig') === '1' ? 'checked' : ''}><span>원본 사진도 함께 담기</span></label>` : '', acts: [...list.map(([t, x]) => [t, x, x === last ? 'p' : '']), ['취소', null]], onOpen: d => box = d });
-  if (!v) return null; pref(k, v); const c = withOrig && $('[data-orig]', box), orig = !!(c && c.checked); if (c) pref('psc-fmt-orig', orig ? '1' : '0'); return { fmt: v, orig };
+  const v = await ask({ title, vertical: true, html: (withOrig ? `<label class="chk1"><input type="checkbox" data-orig ${pref('psc-fmt-orig') === '1' ? 'checked' : ''}><span>원본 사진도 함께 담기</span></label>` : '') + '<label class="chk1"><input type="checkbox" data-text><span>Word에 인식한 글자도 넣기</span></label>', acts: [...list.map(([t, x]) => [t, x, x === last ? 'p' : '']), ['취소', null]], onOpen: d => box = d });
+  if (!v) return null; pref(k, v); const c = withOrig && $('[data-orig]', box), orig = !!(c && c.checked); if (c) pref('psc-fmt-orig', orig ? '1' : '0'); return { fmt: v, orig, text: $('[data-text]', box).checked };
 }
-const CUT_FORMATS = [['PNG (가장 선명)', 'png'], ['JPG (용량 작게)', 'jpg'], ['Word 문서 (.docx)', 'docx']];
-const OUT_FORMATS = [['PDF', 'pdf'], ['JPG (한 쪽이 한 장)', 'jpg'], ['Word 문서 (.docx)', 'docx']];
+const CUT_FORMATS = [['PNG (가장 선명)', 'png'], ['JPG (용량 작게)', 'jpg'], ['Word 문서 (.docx)', 'docx'], ['TXT (글자 인식)', 'txt']];
+const OUT_FORMATS = [['PDF', 'pdf'], ['JPG (한 쪽이 한 장)', 'jpg'], ['Word 문서 (.docx)', 'docx'], ['TXT (글자 인식)', 'txt']];
 async function toJpg(blob, max = 4096) { if (blob.type === 'image/jpeg') return blob; const im = await decode(blob), c = draw(im, im.naturalWidth, im.naturalHeight, max), x = c.getContext('2d'); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); const b = await toBlob(c, 'image/jpeg', .92); free(c); im.src = ''; return b; }
 const outOpts = () => { let saved = {}; try { saved = JSON.parse(pref('psc-out')) || {}; } catch (e) {} return { ...OPT, ...saved }; };
 const today = () => { const d = new Date(); return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`; };
 // 컷 여러 개: PNG·JPG는 ZIP 하나(한 개면 그 파일 그대로), Word는 문서 하나
-async function saveCutFiles(l, fmt, orig, base) {
-  if (fmt === 'docx') return saveDocx(l, { ...outOpts(), title: base, orig }, base);
+async function saveCutFiles(l, fmt, orig, base, text) {
+  if (fmt === 'docx') return saveDocx(l, { ...outOpts(), title: base, orig, text }, base);
   const bar = progress('파일을 만드는 중'), files = [], pad = String(l.length).length, one = l.length === 1;
   try {
     for (let i = 0; i < l.length && !bar.stopped; i++) {
@@ -260,6 +260,7 @@ async function saveCutFiles(l, fmt, orig, base) {
 }
 // Word: 그림 크기는 A4 배치와 같은 규칙(글자 크기 맞춤)으로 정한다
 async function saveDocx(l, o, base) {
+  if (o.text && !await ocrMissing(l)) return;
   const bar = progress('Word 문서를 만드는 중');
   try {
     const cols = o.cols === 1 ? 1 : 2, size = new Map(); layoutPages(l, { cols, size: o.size, space: 0 }).forEach(p => p.items.forEach(t => { if (t.t === 'cut') size.set(t.i, [t.w, t.h]); }));
@@ -269,7 +270,7 @@ async function saveDocx(l, o, base) {
     bar.end(); if (out) saveFile(out, `${base}.docx`);
   } catch (e) { console.error(e); bar.end(); info('Word 문서를 만들지 못했어요', '컷 수를 줄여서 다시 시도해 주세요.'); }
 }
-acts.saveCuts = async () => { const l = chosen(); if (!l.length) return; const r = await pickFormat('cut', `컷 ${l.length}개 저장`, CUT_FORMATS, true); if (r) saveCutFiles(l, r.fmt, r.orig, F.f.name); };
+acts.saveCuts = async () => { const l = chosen(); if (!l.length) return; const r = await pickFormat('cut', `컷 ${l.length}개 저장`, CUT_FORMATS, true); if (!r) return; if (r.fmt === 'txt') return go({ n: 'text', id: view.id }); saveCutFiles(l, r.fmt, r.orig, F.f.name, r.text); };
 async function zip(files) { const z = Zip.writer(); for (const [n, b] of files) await z.add(n, b); return z.end(); }
 acts.tab = b => go({ n: 'folder', id: view.id, tab: b.dataset.t });
 acts.openPhoto = b => go({ n: 'edit', folder: view.id, photo: b.dataset.id });
@@ -354,7 +355,8 @@ acts.openCut = async b => {
     if (v === 1 || v === -1) { const n = F.cuts[at + v], k = c.order; c.order = n.order; n.order = k; await Store.write([['put', 'cuts', c], ['put', 'cuts', n]]); go(view); }
     else if (v === 'save') {
       const r = await pickFormat('cut', `${c.name} 저장`, CUT_FORMATS); if (!r) return;
-      if (r.fmt === 'docx') return saveDocx([c], { ...outOpts(), title: F.f.name, orig }, `${F.f.name}_${c.name}`);
+      if (r.fmt === 'txt') return go({ n: 'text', id: view.id, only: c.id });
+      if (r.fmt === 'docx') return saveDocx([c], { ...outOpts(), title: F.f.name, orig, text: r.text }, `${F.f.name}_${c.name}`);
       let blob = orig ? o : a; if (orig && r.fmt === 'png') { const im = await decode(o), k = draw(im, im.naturalWidth, im.naturalHeight, 4096); blob = await toBlob(k, 'image/png'); free(k); } else if (r.fmt === 'jpg') blob = await toJpg(blob);
       saveFile(blob, `${F.f.name}_${c.name}${orig ? '_원본' : ''}.${r.fmt}`);
     } else if (v === 'name') { const r = await ask({ title: '컷 이름 바꾸기', input: c.name, acts: [['취소', null], ['저장', true, 'p']] }); if (r && r.text) { c.name = r.text; await Store.write([['put', 'cuts', c]]); go(view); } }
@@ -417,7 +419,7 @@ acts.pdf = async () => {
     bar.end(); if (r) saveFile(r, `${me.o.title || F.f.name}.pdf`);
   } catch (e) { console.error(e); bar.end(); info('PDF를 만들지 못했어요', '컷 수를 줄여서 다시 시도해 주세요.'); }
 };
-acts.saveOut = async () => { const r = await pickFormat('out', '어떤 형식으로 저장할까요?', OUT_FORMATS); if (!r || !O) return; if (r.fmt === 'pdf') return acts.pdf(); if (r.fmt === 'jpg') return savePages(); clearTimeout(O.t); relay(); saveDocx(O.cuts, O.o, O.o.title || F.f.name); };
+acts.saveOut = async () => { const r = await pickFormat('out', '어떤 형식으로 저장할까요?', OUT_FORMATS); if (!r || !O) return; if (r.fmt === 'pdf') return acts.pdf(); if (r.fmt === 'jpg') return savePages(); if (r.fmt === 'txt') return go({ n: 'text', id: view.id, from: 'out', base: O.o.title || F.f.name }); clearTimeout(O.t); relay(); saveDocx(O.cuts, { ...O.o, text: r.text }, O.o.title || F.f.name); };
 // A4 한 쪽을 200dpi JPG 한 장으로. 여러 쪽이면 ZIP 하나
 async function savePages() {
   clearTimeout(O.t); relay(); const me = O, base = me.o.title || F.f.name, bar = progress('JPG를 만드는 중'), k = 200 / 25.4, files = [];
@@ -432,6 +434,47 @@ async function savePages() {
     if (bar.stopped) return bar.end(); const out = files.length === 1 ? files[0][1] : await zip(files); bar.end(); saveFile(out, files.length === 1 ? `${base}.jpg` : `${base}_JPG.zip`);
   } catch (e) { console.error(e); bar.end(); info('JPG를 만들지 못했어요', '컷 수를 줄여서 다시 시도해 주세요.'); }
 }
+/* ---------- 글자 인식 · TXT ---------- */
+let T = null;
+const ocrFail = e => { console.error(e); Ocr.close(); return info('글자를 인식하지 못했어요', e && e.code === 'unsupported' ? '이 브라우저는 글자 인식에 필요한 기능(WebAssembly)을 지원하지 않아요.' : '메모리가 부족할 수 있어요. 다른 앱을 닫고 다시 시도해 주세요.'); };
+// 컷 하나를 읽어 글자를 컷에 저장한다. 사진과 글자는 기기 밖으로 나가지 않는다
+async function ocrCut(c) { const im = await decode(await Store.blob('c' + c.id)); try { c.text = await Ocr.read(im, im.naturalWidth, im.naturalHeight, c.th || 0); } finally { im.src = ''; } await Store.write([['put', 'cuts', c]]); return c.text; }
+// 아직 읽지 않은 컷만 읽는다(Word에 글자 넣기). 끝나면 엔진을 메모리에서 내린다
+async function ocrMissing(l) {
+  const todo = l.filter(c => typeof c.text !== 'string'); if (!todo.length) return true; const bar = progress('글자를 인식하는 중');
+  try { for (let i = 0; i < todo.length; i++) { if (bar.stopped) return false; bar.set(i, todo.length, '개'); await ocrCut(todo[i]); } return !bar.stopped; } catch (e) { bar.end(); await ocrFail(e); return false; } finally { bar.end(); Ocr.close(); }
+}
+views.text = async v => {
+  await loadFolder(v.id); const l = v.only ? F.cuts.filter(c => c.id === v.only) : chosen(); if (!F.f || !l.length) return views.folder(view = { n: 'folder', id: v.id, tab: 'cuts' });
+  const me = T = { cuts: l, urls: [], base: v.only ? `${F.f.name}_${l[0].name}` : v.base || F.f.name, dirty: new Set(), busy: false };
+  app.innerHTML = topbar('글자 확인', true) + `<main class="scroll"><div class="wrap"><div class="warn"><span><b>수식과 분수는 틀릴 수 있으니 확인해 주세요.</b> 틀린 곳은 바로 고칠 수 있고, 고친 글자는 컷에 저장됩니다. 글자 인식은 이 기기 안에서만 합니다.</span></div><p class="count" id="ocrState" role="status" aria-live="polite"></p>`
+    + l.map((c, i) => `<section class="tx" data-id="${c.id}"><h2>${i + 1}번<small>${esc(c.name)}</small></h2><img alt="${i + 1}번 문제 이미지" src="${c.thumb}"><textarea rows="5" aria-label="${i + 1}번 글자" spellcheck="false" ${typeof c.text === 'string' ? '' : 'disabled placeholder="인식을 기다리는 중…"'}>${esc(c.text || '')}</textarea><button class="btn s" data-a="reocr" data-id="${c.id}">다시 인식</button></section>`).join('')
+    + `</div></main><div class="bar"><button class="btn" data-a="reocrAll">모두 다시 인식</button><button class="btn p" data-a="saveTxt">${ic('file')}TXT 저장</button></div>`;
+  for (const c of l) Store.blob('c' + c.id).then(b => { if (T !== me || !b) return; const u = URL.createObjectURL(b); me.urls.push(u); const im = $(`.tx[data-id="${c.id}"] img`); if (im) im.src = u; }).catch(() => {});
+  runOcr(l.filter(c => typeof c.text !== 'string'));
+};
+const txState = t => { const e = $('#ocrState'); if (e) e.textContent = t; };
+async function runOcr(list) {
+  const me = T; if (!me || me.busy) return; if (!list.length) return txState(`컷 ${me.cuts.length}개 · 저장해 둔 글자를 불러왔어요`);
+  me.busy = true; document.querySelectorAll('[data-a=saveTxt],[data-a=reocrAll],[data-a=reocr]').forEach(b => b.disabled = true);
+  try {
+    for (let i = 0; i < list.length; i++) {
+      if (T !== me) return; txState(`글자를 인식하는 중 ${i + 1} / ${list.length}`); const c = list[i], box = $(`.tx[data-id="${c.id}"] textarea`); if (box) { box.disabled = true; box.placeholder = '인식하는 중…'; box.value = ''; }
+      const text = await ocrCut(c); if (T !== me) return; me.dirty.delete(c.id); if (box) { box.value = text; box.disabled = false; box.placeholder = '인식된 글자가 없어요. 직접 입력할 수 있어요.'; }
+    }
+    txState(`컷 ${me.cuts.length}개 · 인식을 마쳤어요. 틀린 곳을 고친 뒤 저장하세요`);
+  } catch (e) { if (T === me) { txState('인식하지 못했어요'); document.querySelectorAll('.tx textarea').forEach(b => b.disabled = false); await ocrFail(e); } }
+  finally { if (T === me) { me.busy = false; document.querySelectorAll('[data-a=saveTxt],[data-a=reocrAll],[data-a=reocr]').forEach(b => b.disabled = false); } }
+}
+acts.reocr = b => { const c = T.cuts.find(c => c.id === b.dataset.id); if (c) runOcr([c]); };
+acts.reocrAll = async () => { if (await sure('모두 다시 인식할까요?', '직접 고친 글자가 새로 인식한 글자로 바뀝니다.', '다시 인식')) runOcr(T.cuts); };
+// 고친 글자는 컷에 저장해 다음에 다시 쓴다
+const flushText = async () => { const me = T; if (!me || !me.dirty.size) return; const l = me.cuts.filter(c => me.dirty.has(c.id)); me.dirty.clear(); clearTimeout(me.t); await Store.write(l.map(c => ['put', 'cuts', c])).catch(saveFailed); };
+app.addEventListener('input', e => { const s = T && e.target.tagName === 'TEXTAREA' && e.target.closest('.tx'); if (!s) return; const c = T.cuts.find(c => c.id === s.dataset.id); c.text = e.target.value.slice(0, 20000); T.dirty.add(c.id); clearTimeout(T.t); T.t = setTimeout(flushText, 600); });
+async function leaveText() { if (!T) return; await flushText(); const me = T; T = null; me.urls.forEach(u => URL.revokeObjectURL(u)); Ocr.close(); }
+// TXT: 문제 번호별로 나눈 UTF-8 글자 파일. 메모장에서도 한글이 깨지지 않게 BOM을 붙인다
+const txtOf = l => '\ufeff' + l.map((c, i) => `${i + 1}번\r\n${(c.text || '').replace(/\r?\n/g, '\r\n').trim()}`).join('\r\n\r\n') + '\r\n';
+acts.saveTxt = async () => { if (!T || T.busy) return; await flushText(); saveFile(new Blob([txtOf(T.cuts)], { type: 'text/plain;charset=utf-8' }), `${T.base}.txt`); };
 let printed = 0; addEventListener('beforeprint', () => printed = 1);
 acts.print = async () => {
   clearTimeout(O.t); relay(); const me = O, toPdf = async () => { if (O !== me) return; if (await ask({ title: '이 앱에서는 바로 인쇄할 수 없어요', text: 'PDF로 저장한 뒤 열어서 인쇄해 주세요. 지금 보이는 배치 그대로 저장됩니다.', acts: [['닫기', null], ['PDF 저장', true, 'p']] }) && O === me) acts.pdf(); };
@@ -486,7 +529,7 @@ async function writeCuts(p, disp, orig, all) {
   for (const b of p.boxes) {
     const id = 'c' + b.id, old = mine.get(id); mine.delete(id); if (!old && !all) continue;
     const c = old || { id, folderId: p.folderId, photoId: p.id, order: ++order, num: ++num, name: `컷 ${num}` }, a = crop(disp, b), o = crop(orig, b);
-    c.w = a.width; c.h = a.height; if (p.th) c.th = p.th * disp.height; c.thumb = thumb(a);
+    if (old && (old.w !== a.width || old.h !== a.height)) delete c.text; c.w = a.width; c.h = a.height; if (p.th) c.th = p.th * disp.height; c.thumb = thumb(a);
     ops.push(['put', 'cuts', c], await Store.blobOp('c' + id, await toBlob(a, 'image/png')), await Store.blobOp('o' + id, await toBlob(o, 'image/jpeg', .88))); free(a); free(o); n++;
   }
   if (all) for (const c of mine.values()) ops.push(...delCut(c));

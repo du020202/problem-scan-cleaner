@@ -1,5 +1,5 @@
 /* 화면 흐름 검사: node tests/app.test.js <사진 폴더> <스크린샷 폴더> <묶음>
-   묶음: flow | persist | blocked | wide | m2 | m3 | ui | backup | save | real(직접 준비한 사진) */
+   묶음: flow | persist | blocked | wide | m2 | m3 | ui | backup | save | ocr | real(직접 준비한 사진) */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const [, , FX, OUT, CASE] = process.argv, html = fs.readFileSync(path.join(__dirname, '../index.html')); let bad = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); if (!c) bad++; };
@@ -235,7 +235,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
       const docx = p => JSON.parse(execFileSync(process.env.PY || 'python3', ['-I', `${__dirname}/docx_check.py`, p], { encoding: 'utf8' }));
       const formats = () => pg.locator('.modal .acts .btn').allTextContents(), main = () => pg.locator('.modal .acts .btn.p').textContent();
       // 컷 하나
-      await a('openCut').click(); await m('저장').click(); ok((await formats()).join('|') === 'PNG (가장 선명)|JPG (용량 작게)|Word 문서 (.docx)|취소' && /PNG/.test(await main()), '컷 저장: 형식 선택 PNG / JPG / Word'); await shot('1cut');
+      await a('openCut').click(); await m('저장').click(); ok((await formats()).join('|') === 'PNG (가장 선명)|JPG (용량 작게)|Word 문서 (.docx)|TXT (글자 인식)|취소' && /PNG/.test(await main()), '컷 저장: 형식 선택 PNG / JPG / Word / TXT'); await shot('1cut');
       let r = await dl('JPG', 'cut.jpg'); const cut0 = (await db('cuts')).sort((x, y) => x.order - y.order)[0], dj = await dim(r.buf); ok(r.blob && r.name === '분수 1단원_컷 1.jpg' && jpg(r.buf) && dj[0] === cut0.w && dj[1] === cut0.h, `컷 JPG: ${r.name} ${dj.join('×')}`);
       await a('openCut').click(); await m('저장').click(); ok(/JPG/.test(await main()), '마지막으로 고른 형식(JPG)을 기억'); r = await dl('PNG', 'cut.png'); ok(r.name === '분수 1단원_컷 1.png' && png(r.buf), '컷 PNG: ' + r.name);
       await a('openCut').click(); await m('저장').click(); r = await dl('Word', 'cut.docx'); let w = docx(r.path); ok(r.name === '분수 1단원_컷 1.docx' && w.zip_ok && w.images === 1 && w.text.includes('1번') && w.text.some(t => t.startsWith('분수 1단원')), `컷 Word: ${r.name}, 그림 ${w.images}개`);
@@ -248,13 +248,49 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
       ok(w.text[0].startsWith('분수 1단원') && /날짜/.test(w.text[0]) && /이름/.test(w.text[0]) && Array.from({ length: 12 }, (_, i) => `${i + 1}번`).every(t => w.text.includes(t)) && w.title === '분수 1단원', 'Word: 한글 제목, 날짜·이름 칸, 문제 번호 1~12번'); ok(w.max_h_mm <= 235 && w.max_w_mm <= 186 && w.num_keeps_next >= 12, `Word: 그림 최대 ${w.max_w_mm}×${w.max_h_mm}mm(쪽 안에 들어감), 번호는 그림과 같은 쪽에 묶임`);
       // 출력 화면
       await a('out').click(); await pg.locator('.pg').first().waitFor(); await pg.waitForTimeout(300); const pages = () => pg.locator('.sheets .pg').count();
-      await a('saveOut').click(); ok((await formats()).join('|') === 'PDF|JPG (한 쪽이 한 장)|Word 문서 (.docx)|취소', '출력 저장: 형식 선택 PDF / JPG / Word'); await shot('4out');
+      await a('saveOut').click(); ok((await formats()).join('|') === 'PDF|JPG (한 쪽이 한 장)|Word 문서 (.docx)|TXT (글자 인식)|취소', '출력 저장: 형식 선택 PDF / JPG / Word / TXT'); await shot('4out');
       const n2 = await pages(); r = await dl('JPG', 'pages.zip'); if (n2 > 1) { zf = await unzip(r.buf); ok(r.name === '분수 1단원_JPG.zip' && zf.length === n2 && zf.every(f => f[1] === 'jpg'), `출력 JPG: ${n2}쪽 → ZIP 하나에 ${zf.length}장`); } else ok(false, '2쪽 이상이어야 함');
       await a('opt', '[data-k=cols][data-v="1"]').click(); await pg.waitForTimeout(200); const n1 = await pages(); await a('saveOut').click(); ok(/JPG/.test(await main()), '출력 저장도 마지막 형식 기억'); r = await dl('PDF', 'out.pdf'); ok(r.name === '분수 1단원.pdf' && r.buf.subarray(0, 5).toString() === '%PDF-' && (r.buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length === n1, `출력 PDF: ${n1}쪽`);
       await pg.locator('[data-title]').fill('2학기 <분수> & 소수'); await pg.waitForTimeout(400); await a('flag', '[data-k=orig]').click(); await a('saveOut').click(); r = await dl('Word', 'out.docx'); w = docx(r.path);
       ok(r.name === '2학기 -분수- & 소수.docx' && w.cols === 1 && w.images === 24 && w.text[0].startsWith('2학기 <분수> & 소수') && w.text.includes('원본') && w.text.includes('12번 원본'), `출력 Word: 1열, 특수문자 제목 "${w.text[0].split('\t')[0]}", 원본 포함 그림 ${w.images}개`);
       await a('flag', '[data-k=orig]').click(); await a('back').click(); await pg.locator('.card.cut').first().waitFor(); await a('ckAll').click(); await a('ck').click(); await a('out').click(); await pg.locator('.pg').first().waitFor(); await pg.waitForTimeout(300);
       await a('saveOut').click(); r = await dl('JPG', 'page.jpg'); const dp = await dim(r.buf); ok(await pages() === 1 && /\.jpg$/.test(r.name) && jpg(r.buf) && dp.join() === '1654,2339', `출력 JPG 한 쪽: ${r.name} ${dp.join('×')} (A4 200dpi)`);
+    } else if (CASE === 'ocr') {
+      // 글자 인식 → 확인·수정 → TXT 저장 → 다시 열기 → Word에 넣기 → 백업 포함
+      const { execFileSync } = require('child_process');
+      await start(); await pg.goto(url); await mk('분수 1단원'); await up(['p1.jpg']); await title('사진 1'); await idle(); await tool('crop'); await pg.waitForFunction(() => document.querySelectorAll('.over .tag').length === 6); await a('put').click(); await pg.locator('.card.cut').nth(5).waitFor();
+      ok(await pg.evaluate(() => !Ocr.loaded), '글자 인식을 쓰기 전에는 엔진을 메모리에 올리지 않음');
+      const state = t => pg.waitForFunction(t => (document.querySelector('#ocrState') || { textContent: '' }).textContent.includes(t), t, { timeout: 60000 }), areas = () => pg.locator('.tx textarea'), texts = () => areas().evaluateAll(l => l.map(x => x.value));
+      const dl = async (click, f) => { const [d] = await Promise.all([pg.waitForEvent('download'), click()]); const p = `${OUT}/ocr-${f}`; await d.saveAs(p); return { name: d.suggestedFilename(), buf: fs.readFileSync(p), path: p }; };
+      await a('ckAll').click(); await a('saveCuts').click(); const t0 = Date.now(); await m('TXT').click(); await pg.locator('.tx').first().waitFor(); await state('인식을 마쳤어요'); const took = Date.now() - t0;
+      ok(await pg.getByText('수식과 분수는 틀릴 수 있으니 확인해 주세요').isVisible() && await pg.locator('.tx img').count() === 6, '저장 전에 문제 이미지와 인식 결과를 함께 표시, 수식·분수 안내'); await shot('1review');
+      const got = await texts(); console.log(`  인식 ${got.length}개에 ${took}ms (엔진 준비 포함)`); got.forEach((t, i) => console.log(`  [${i + 1}번] ${t.replace(/\n/g, ' / ')}`));
+      const hit = ['기약분수', '넓이', '곱했더니', '알맞은', '둘레', '나누'].filter((w, i) => got.some(t => t.replace(/\s/g, '').includes(w))).length; ok(got.every(t => t.length > 5) && hit >= 5, `컷 6개의 한글 문장을 인식 (핵심 낱말 6개 중 ${hit}개)`);
+      ok((await db('cuts')).every(c => typeof c.text === 'string' && c.text.length > 5), '인식한 글자를 컷에 저장');
+      // 직접 수정 → 자동 저장 → TXT
+      const mine = '1. 고친 글자: 2/3 + 1/6 을 계산하시오.\n<b>한글</b> & 수식'; await areas().first().fill(mine); await pg.waitForFunction(m => new Promise(k => { const q = indexedDB.open('problem-scan-cleaner'); q.onsuccess = () => { const r = q.result.transaction('cuts').objectStore('cuts').getAll(); r.onsuccess = () => { q.result.close(); k(r.result.some(c => c.text === m)); }; }; }), mine); ok(true, '고친 글자를 컷에 자동 저장');
+      let r = await dl(() => a('saveTxt').click(), 'cuts.txt'); const txt = r.buf.toString('utf8'), u8 = new TextDecoder('utf-8', { fatal: true }).decode(r.buf);
+      ok(r.name === '분수 1단원.txt' && r.buf[0] === 0xef && r.buf[1] === 0xbb && r.buf[2] === 0xbf && u8.length > 0, 'TXT: ' + r.name + ', UTF-8(BOM)'); ok([1, 2, 3, 4, 5, 6].every(n => new RegExp(`(^|\\r\\n)${n}번\\r\\n`).test(txt.slice(1))) && txt.includes('1번\r\n1. 고친 글자: 2/3 + 1/6 을 계산하시오.\r\n<b>한글</b> & 수식\r\n\r\n2번'), 'TXT: 문제 번호별로 나뉘고 한글과 고친 글자가 그대로');
+      // 다시 열면 저장해 둔 글자를 다시 쓴다
+      await a('back').click(); await pg.locator('.card.cut').first().waitFor(); ok(await pg.evaluate(() => !Ocr.loaded), '화면을 나가면 엔진을 메모리에서 내림');
+      await a('saveCuts').click(); ok(/TXT/.test(await pg.locator('.modal .acts .btn.p').textContent()) && !await pg.locator('.modal [data-text]').isChecked(), "마지막 형식 TXT 기억, 'Word에 인식한 글자도 넣기'는 기본 꺼짐"); await shot('2formats');
+      await m('TXT').click(); await state('저장해 둔 글자를 불러왔어요'); ok((await texts())[0] === mine && await pg.evaluate(() => !Ocr.loaded), '다시 열면 고친 글자를 그대로 다시 쓰고, 다시 인식하지 않음');
+      await a('reocr').click(); await state('인식을 마쳤어요'); const again = (await texts())[0]; ok(again !== mine && again === got[0], "'다시 인식'을 누르면 그 컷만 새로 인식"); await areas().first().fill(mine); await pg.waitForTimeout(900); await a('back').click(); await pg.locator('.card.cut').first().waitFor();
+      // Word
+      const docx = p => JSON.parse(execFileSync(process.env.PY || 'python3', ['-I', `${__dirname}/docx_check.py`, p], { encoding: 'utf8' }));
+      await a('saveCuts').click(); r = await dl(() => m('Word').click(), 'plain.docx'); await pg.waitForFunction(() => !document.querySelector('.modal')); let w = docx(r.path); ok(w.images === 6 && !w.text.some(t => t.includes('고친 글자')), 'Word: 옵션을 켜지 않으면 글자를 넣지 않음');
+      await a('saveCuts').click(); await pg.locator('.modal [data-text]').check(); r = await dl(() => m('Word').click(), 'text.docx'); await pg.waitForFunction(() => !document.querySelector('.modal')); w = docx(r.path);
+      ok(w.images === 6 && w.text.includes('1. 고친 글자: 2/3 + 1/6 을 계산하시오.') && w.text.includes('<b>한글</b> & 수식') && w.text.some(t => t.replace(/\s/g, '').includes(got[2].replace(/\s/g, '').slice(0, 8))), 'Word: 인식한 글자도 넣기 → 그림 아래에 글자');
+      // 컷 하나, 출력 화면
+      await a('ckAll').click(); await a('openCut').click(); await m('저장').click(); await m('TXT').click(); await state('저장해 둔 글자'); ok(await pg.locator('.tx').count() === 1, '컷 하나만 TXT로'); r = await dl(() => a('saveTxt').click(), 'one.txt'); ok(r.name === '분수 1단원_컷 1.txt', '컷 하나 TXT 이름 ' + r.name); await a('back').click(); await pg.locator('.card.cut').first().waitFor();
+      await a('ckAll').click(); await a('out').click(); await pg.locator('.pg').first().waitFor(); await a('saveOut').click(); await m('TXT').click(); await state('저장해 둔 글자'); r = await dl(() => a('saveTxt').click(), 'out.txt'); ok(r.name === '분수 1단원.txt' && r.buf.toString('utf8').includes('6번'), '출력 화면에서 TXT 저장'); await a('back').click(); await pg.locator('.pg').first().waitFor(); ok(true, '글자 확인에서 뒤로 가면 출력 화면으로'); await a('back').click(); await pg.locator('.card.cut').first().waitFor();
+      // 백업에 포함
+      await a('back').click(); await a('homeMenu').click(); await m('백업하기').click(); await pg.locator('.chk').waitFor(); r = await dl(() => m('백업하기').click(), 'backup.zip'); await pg.waitForFunction(() => /마지막 백업/.test(document.querySelector('.foot').textContent));
+      await a('homeMenu').click(); await m('모두 비우기').click(); await pg.locator('.modal h2', { hasText: '모두 비울까요' }).waitFor(); await m('모두 비우기').click(); await pg.locator('.empty').waitFor();
+      await pg.setInputFiles('#bk', r.path); await m('불러오기').click(); await pg.locator('.card').first().waitFor(); const back = (await db('cuts')).sort((x, y) => x.order - y.order).map(c => c.text); ok(back[0] === mine && back.slice(1).join('|') === got.slice(1).join('|'), '백업·복원 후에도 인식한 글자와 고친 글자 유지');
+      // 컷 크기가 바뀌면 예전 글자는 버린다
+      await a('openFolder').click(); await a('tab', '[data-t=photos]').click(); await a('openPhoto').click(); await idle(); await tool('crop'); await pickBox(0); const hb = await pg.locator('.over circle.knob').nth(2).boundingBox(), hx = hb.x + hb.width / 2, hy = hb.y + hb.height / 2; await pg.mouse.move(hx, hy); await pg.mouse.down(); await pg.mouse.move(hx - 20, hy - 20, { steps: 4 }); await pg.mouse.up(); await a('done').click(); await pg.locator('.card.cut').first().waitFor();
+      const after = (await db('cuts')).sort((x, y) => x.order - y.order); ok(after.filter(c => typeof c.text !== 'string').length === 1 && after.filter(c => typeof c.text === 'string').length === 5, '박스 크기를 바꾼 컷만 글자를 버리고 다시 인식하게 함');
     } else if (CASE === 'real') {
       await start(); await pg.goto(url); const fs2 = fs.readdirSync(FX).filter(f => /\.jpe?g$/.test(f)); await up(fs2); await title('사진 1'); await idle();
       for (let i = 0; i < fs2.length; i++) {
