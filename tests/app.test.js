@@ -31,12 +31,15 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
   // 영역을 잡은 뒤 '다음' → 문제별 수정 → '담기'
   const put = async () => { if (await a('detail').count()) { await a('detail').click(); await pg.locator('.probs').waitFor(); await idle(); } await a('put').click(); };
   const saved = async () => { await pg.waitForTimeout(750); return db('photos'); };
+  // 처음 열 때 자동으로 해 둔 정리(바로 세우기, 손글씨 지우기, 문제 찾기)를 모두 되돌려, 손으로 하는 흐름을 검사한다
+  const manual = async () => { while (await a('undo').isEnabled()) { await a('undo').click(); await idle(); } };
   const scale = () => pg.evaluate(() => +document.querySelector('.sheet').style.transform.match(/scale\((.+)\)/)[1]);
   try {
     if (CASE === 'flow') {
       await start(); await pg.goto(url); await shot('1home'); await mk('분수 1단원'); await up(['p1.jpg', 'bad.heic', 'p2.jpg']);
       await pg.locator('.modal', { hasText: '열 수 없었어요' }).waitFor(); ok(true, '깨진 파일은 알리고 나머지는 담음'); await m('확인').click();
       await title('사진 1'); await idle(); ok(await pg.locator('.thumbs button').count() === 2, '여러 장 업로드: 첫 사진 편집 화면이 바로 열리고 썸네일 2장'); await shot('3clean');
+      { const p = (await saved()).find(p => p.order === 1); ok(p.strokes.length === 1 && p.boxes.length === 6 && !p.todo && await boxes() === 6 && await a('undo').isEnabled(), '올리자마자 손글씨를 지우고 문제 6개를 찾아 둔 모습으로 열림'); const q = (await db('photos')).find(p => p.order === 2); ok(q.todo === 1 && !q.strokes.length, '아직 열지 않은 사진은 그대로'); }
       const s0 = await sum(); await tool('clean'); await a('adj', '[data-k=pencil]').click(); await pg.locator('[data-f=pencil]').fill('0'); await idle(); const s1 = await sum();
       await a('adj', '[data-k=red]').click(); await pg.locator('[data-f=red]').fill('0'); await idle(); const s2 = await sum(); ok(s2 > s1 * 1.03, `빨간펜 슬라이더 0이면 채점이 다시 보임 (${s1}→${s2})`);
       const sKeep = await sum(); await tool('auto'); ok(await sum() === sKeep, '자동 정리 탭을 누르기만 하면 조절한 값 유지'); await a('autoSet').click(); await idle(); ok(await sum() === s0, '자동 정리로 기본값 복귀');
@@ -69,15 +72,16 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
       await pg.goto(url); ok(await pg.getByText('닫으면 사라져요').isVisible(), '저장소가 막히면 안내'); await up(['p1.jpg']); await title('사진 1'); await idle(); await tool('crop'); await clear(); await put(); await pg.locator('.card.cut').waitFor(); ok(true, 'IndexedDB·Worker 차단 상태로 완주(홈에서 바로 올리기)');
       await ctx.close(); await start(); await pg.goto(url); await mk('공간'); await pg.evaluate(() => { IDBObjectStore.prototype.put = () => { throw new DOMException('full', 'QuotaExceededError'); }; }); await up(['p1.jpg']); await pg.getByText('저장 공간이 부족해요').waitFor(); ok(true, '저장 공간 부족 안내'); await shot('quota'); errs.length = 0;
     } else if (CASE === 'm2') {
-      await start(); await pg.goto(url); await mk('받을 폴더'); await a('back').click(); await mk('분수'); await up(['p1.jpg', 'side.jpg']); await title('사진 1'); await idle(); await thumbAt(1);
-      await pg.getByText('글줄이 옆으로 누운 것 같아요').waitFor(); await shot('1turn'); await a('turn').click(); await idle(); ok((await saved()).find(p => p.order === 2).rot === 90, '옆으로 누운 사진: 회전 제안 후 바로 세움'); await shot('2upright');
-      await a('undo').click(); await idle(); ok((await saved()).find(p => p.order === 2).rot === 0, '회전 제안 실행 취소'); await a('redo').click(); await idle();
+      await start(); await pg.goto(url); await mk('받을 폴더'); await a('back').click(); await mk('분수'); await up(['p1.jpg', 'side.jpg']); await title('사진 1'); await idle(); const nAuto = await sum(); await manual(); ok(await sum() > nAuto / .8, '자동으로 지운 손글씨를 실행 취소로 되살림'); await thumbAt(1);
+      const side = async () => (await saved()).find(p => p.order === 2); let sp = await side(); ok(sp.rot === 90 && sp.strokes.length === 1 && sp.boxes.length === 6 && !await pg.locator('.tip').isVisible(), '옆으로 누운 사진: 열면 바로 세우고 손글씨를 지우고 문제를 찾아 둠'); await shot('2upright');
+      await a('undo').click(); await idle(); sp = await side(); ok(sp.rot === 90 && sp.strokes.length === 1 && !sp.boxes.length, '실행 취소 1: 찾은 문제만 되돌림'); await a('undo').click(); await idle(); sp = await side(); ok(sp.rot === 90 && !sp.strokes.length, '실행 취소 2: 지운 손글씨를 되살림');
+      await a('undo').click(); await idle(); sp = await side(); ok(sp.rot === 0 && !await a('undo').isEnabled(), '실행 취소 3: 돌리기 전으로'); await shot('1turn'); await a('redo').click(); await idle(); await a('redo').click(); await idle(); sp = await side(); ok(sp.rot === 90 && sp.strokes.length === 1, '다시 실행');
       await thumbAt(0); await pg.waitForTimeout(600); ok(!await pg.locator('.tip').isVisible(), '바른 사진에는 제안하지 않음');
       const pieces = () => pg.waitForFunction(() => /[1-9]\d*조각/.test((document.querySelector('[data-a=handGo]') || {}).textContent));
-      await tool('erase'); await pieces(); await idle(); await shot('3hand'); const n0 = await sum(); await a('handGo').click(); const n1 = await sum(); await shot('4hand'); ok(n1 < n0 * .8, `손글씨 한 번에 지우기 (${n0}→${n1})`);
+            await tool('erase'); await pieces(); await idle(); await shot('3hand'); const n0 = await sum(); await a('handGo').click(); const n1 = await sum(); await shot('4hand'); ok(n1 < n0 * .8 && n1 === nAuto, `손글씨 한 번에 지우기 (${n0}→${n1})`);
       await a('undo').click(); await pg.waitForTimeout(300); ok(await sum() === n0, '손글씨 지우기 되돌리기'); await pieces(); ok(true, '되돌리면 손글씨 후보가 다시 선택됨');
       await kind('q'); await drag(.1, .1, .9, .5); ok(await sum() < n0, '네모 지우기'); await a('undo').click(); await pg.waitForTimeout(150); ok(await sum() === n0, '네모 되돌리기');
-      await tool('crop'); await pg.waitForFunction(() => document.querySelectorAll('.over .tag').length === 6); ok(true, '자동 박스 6개'); await shot('5boxes'); await pickBox(0); await shot('5boxbar'); await a('boxMerge').click(); ok(await boxes() === 5, '다음과 합치기'); await a('boxSplit').click(); ok(await boxes() === 6, '나누기');
+      await tool('crop'); ok(await boxes() === 0, '되돌린 박스는 탭을 옮겨도 다시 생기지 않음'); await a('findBoxes').click(); await pg.waitForFunction(() => document.querySelectorAll('.over .tag').length === 6); ok(true, '자동 박스 6개'); await shot('5boxes'); await pickBox(0); await shot('5boxbar'); await a('boxMerge').click(); ok(await boxes() === 5, '다음과 합치기'); await a('boxSplit').click(); ok(await boxes() === 6, '나누기');
       await put(); await title('사진 2'); await idle(); await a('done').click(); await pg.locator('.modal h2', { hasText: '문제를 하나씩 잘라 담을까요?' }).waitFor(); ok(true, '자르지 않고 완료를 누르면 다음에 할 일을 물어봄'); await shot('next-ask'); await m('나중에 하기').click(); await pg.locator('.card.cut').nth(5).waitFor(); ok(true, "'나중에 하기'를 고르면 폴더로");
       await a('tab', '[data-t=photos]').click(); await pg.locator('.next').waitFor(); ok(await a('nextCrop').isVisible() && await a('pick').isVisible() && await a('shoot').isVisible(), "사진 탭: 아직 자르지 않은 사진이 있으면 '문제 자르기' 버튼과 안내 표시"); await shot('next-bar');
       await a('nextCrop').click(); await title('사진 2'); await idle(); ok(await pg.locator('[data-a=sub][data-t=crop]').getAttribute('aria-pressed') === 'true', "'문제 자르기'를 누르면 자르지 않은 사진이 자르기 도구로 열림"); await a('back').click(); await pg.locator('.card.photo').first().waitFor(); await a('tab', '[data-t=cuts]').click(); await pg.locator('.card.cut').nth(5).waitFor();
@@ -90,7 +94,6 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
       await start(); await pg.goto(url); await mk('분수 1단원'); const rs = fs.readdirSync(FX).filter(f => /^p[123]\.jpg$|-image\.jpg$/.test(f)); await up(rs);
       for (let i = 0; i < rs.length; i++) {
         await title(`사진 ${i + 1}`); await idle();
-        if (rs[0].length > 8) { await tool('erase'); await pg.waitForFunction(() => /[1-9]\d*조각/.test((document.querySelector('[data-a=handGo]') || {}).textContent)); await a('handGo').click(); }
         await tool('crop'); await pg.waitForFunction(() => document.querySelectorAll('.over .tag').length > 0); await put();
       }
       await pg.locator('.card.cut').first().waitFor(); const n = await pg.locator('.card.cut').count(); ok((await db('cuts')).every(c => c.th > 10), '문제마다 글자 높이 저장'); await a('ckAll').click(); await a('out').click(); await pg.locator('.pg').first().waitFor(); await pg.waitForTimeout(400); await shot('1out');
@@ -106,14 +109,14 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
     } else if (CASE === 'ui') {
       // 폰 세로 390×844 기준: 홈에서 바로 올리기, 도구별 화면 비율, 통합 실행 취소, 조작
       await start(); await pg.goto(url); const d = new Date(), today = `${d.getMonth() + 1}/${d.getDate()}`; await shot('0home');
-      await up(['p1.jpg', 'p2.jpg']); await title('사진 1'); await idle(); const f0 = await db('folders'); ok(f0.length === 1 && f0[0].name === today && f0[0].auto, `폴더 없이 올리면 오늘 날짜 폴더(${today})가 생기고 첫 사진 편집 화면이 열림`);
+      await up(['p1.jpg', 'p2.jpg']); await title('사진 1'); await idle(); await shot('tool-0first'); await manual(); const f0 = await db('folders'); ok(f0.length === 1 && f0[0].name === today && f0[0].auto, `폴더 없이 올리면 오늘 날짜 폴더(${today})가 생기고 첫 사진 편집 화면이 열림`);
       const ratio = () => pg.evaluate(() => document.querySelector('.stage').getBoundingClientRect().height / innerHeight), small = () => pg.evaluate(() => [...document.querySelectorAll('#app button, #app input[type=range]')].filter(b => b.offsetParent && !b.closest('[hidden]')).map(b => { const r = b.getBoundingClientRect(); return r.width < 43.5 || r.height < 43.5 ? `${b.dataset.a || b.className}(${r.width | 0}×${r.height | 0})` : ''; }).filter(Boolean));
       const controls = () => pg.evaluate(() => [...document.querySelectorAll('#app button, #app input')].filter(b => b.offsetParent && !b.closest('.thumbs')).length);
       const rows = [], tiny = new Set((await small()));
       const measure = async (name, file) => { const r1 = await ratio(); await shot(file); let r2 = r1; if (await a('hintOk').count()) { await a('hintOk').click(); r2 = await ratio(); await shot(file + '-nohint'); } rows.push([name, r1, r2, await controls()]); (await small()).forEach(x => tiny.add(x)); };
       await measure('자동 정리', 'tool-1auto'); await tool('corner'); await measure('모서리·회전', 'tool-2corner'); await tool('clean'); await measure('조절(슬라이더)', 'tool-3adjust'); await a('adj', '[data-k=mode]').click(); await measure('조절(색상)', 'tool-3adjust-mode');
       await tool('erase'); await pg.waitForFunction(() => /[1-9]\d*조각/.test((document.querySelector('[data-a=handGo]') || {}).textContent)); await measure('지우개(손글씨)', 'tool-4erase-hand'); await kind('q'); await measure('지우개(네모)', 'tool-4erase-rect'); await kind('e'); await measure('지우개(브러시)', 'tool-4erase-brush'); await kind('r'); await measure('지우개(복원)', 'tool-4erase-restore');
-      await tool('crop'); await pg.waitForFunction(() => document.querySelectorAll('.over .tag').length === 6); await measure('문제 자르기', 'tool-5crop'); await pickBox(1); await shot('tool-5crop-box');
+      await tool('crop'); await a('findBoxes').click(); await pg.waitForFunction(() => document.querySelectorAll('.over .tag').length === 6); await measure('문제 자르기', 'tool-5crop'); await pickBox(1); await shot('tool-5crop-box');
       for (const [n, r1, r2, c] of rows) console.log(`  사진 영역 ${n}: ${(r1 * 100).toFixed(1)}% (설명 닫은 뒤 ${(r2 * 100).toFixed(1)}%), 보이는 버튼·슬라이더 ${c}개`);
       ok(rows.every(r => r[1] >= .6 && r[2] >= .6), `모든 도구에서 사진 영역이 화면 세로의 60% 이상 (최소 ${(Math.min(...rows.map(r => r[1])) * 100).toFixed(1)}%)`); ok(Math.max(...rows.map(r => r[3])) <= 20, `한 화면의 버튼·슬라이더 최대 ${Math.max(...rows.map(r => r[3]))}개`); ok(!tiny.size, '편집 화면의 버튼은 모두 44px 이상 ' + [...tiny].join(' '));
       // 박스 근처 버튼
@@ -157,8 +160,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
     } else if (CASE === 'steps') {
       await start(); await pg.goto(url);
       // 사진 단위 흐름: 첫 사진에서는 묻지 않고 다음 사진으로, 마지막에 한 번만 묻고 한꺼번에 담기
-      { const cut0 = (await db('cuts')).length; await mk('차례로'); await up(['p1.jpg', 'p2.jpg', 'p1.jpg']); await title('사진 1'); await idle(); const lab = () => a('done').textContent(); ok(await lab() === '다음 사진', "마지막이 아니면 버튼이 '다음 사진'"); await tool('erase'); await kind('q'); await drag(.1, .1, .4, .2); await a('done').click(); await title('사진 2'); await idle(); ok(!await pg.locator('.modal').count() && await pg.locator('.thumbs .ok').count() === 1, '묻지 않고 다음 사진으로, 마친 사진에 표시'); await shot('next-photo');
-        await a('done').click(); await title('사진 3'); await idle(); ok(await lab() === '완료', "마지막 사진에서만 '완료'"); await a('done').click(); await pg.locator('.modal').waitFor(); await shot('last-ask'); await m('사진 3장을 통째로 하나씩 담기').click(); await pg.locator('.card.cut').nth(2).waitFor(); const cs = await db('cuts'), ph = (await saved()).filter(p => cs.slice().some(c => c.photoId === p.id && c.folderId === p.folderId) && p.strokes.length && p.boxes.length === 1); ok(cs.length === cut0 + 3 && ph.length === 1, '세 장을 한꺼번에 담고 지운 내용도 유지'); }
+      { const cut0 = (await db('cuts')).length; await mk('차례로'); await up(['p1.jpg', 'p2.jpg', 'p1.jpg']); await title('사진 1'); await idle(); await manual(); const lab = () => a('done').textContent(); ok(await lab() === '다음 사진', "마지막이 아니면 버튼이 '다음 사진'"); await tool('erase'); await kind('q'); await drag(.1, .1, .4, .2); await a('done').click(); await title('사진 2'); await idle(); await manual(); ok(!await pg.locator('.modal').count() && await pg.locator('.thumbs .ok').count() === 1, '묻지 않고 다음 사진으로, 마친 사진에 표시'); await shot('next-photo');
+        await a('done').click(); await title('사진 3'); await idle(); await manual(); ok(await lab() === '완료', "마지막 사진에서만 '완료'"); await a('done').click(); await pg.locator('.modal').waitFor(); await shot('last-ask'); await m('사진 3장을 통째로 하나씩 담기').click(); await pg.locator('.card.cut').nth(2).waitFor(); const cs = await db('cuts'), ph = (await saved()).filter(p => cs.slice().some(c => c.photoId === p.id && c.folderId === p.folderId) && p.strokes.length && p.boxes.length === 1); ok(cs.length === cut0 + 3 && ph.length === 1, '세 장을 한꺼번에 담고 지운 내용도 유지'); }
     } else if (CASE === 'region') {
       // 네모로 자르기, 세밀 조정, 문제별 수정, 글자 넣기, 좁은 폰에서 깨지지 않는지
       await start(); await pg.goto(url); await up(['p1.jpg', 'p2.jpg']); await title('사진 1'); await idle();
@@ -220,7 +223,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
         const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, canon(v[k])])) : v;
         return { out: canon(out), links, orphans, n: [fs.length, ps.length, cs.length, bs.length], ids: [...fs, ...ps, ...cs].map(x => x.id).sort().join() };
       });
-      const A = await dump(); ok(A.n.join() === '1,2,7,16' && !A.links.length && !A.orphans && A.out[0].photos[0].strokes.length === 3 && /가÷나$/.test(A.out[0].photos[0].strokes[2].t) && A.out[0].photos[1].rot === 90, `준비: 폴더 1 · 사진 2 · 문제 7 · 이미지 16`);
+      const A = await dump(); ok(A.n.join() === '1,2,7,16' && !A.links.length && !A.orphans && A.out[0].photos[0].strokes.length === 4 && /가÷나$/.test(A.out[0].photos[0].strokes[3].t) && A.out[0].photos[1].rot === 90, `준비: 폴더 1 · 사진 2 · 문제 7 · 이미지 16`);
       await a('back').click(); await a('homeMenu').click(); await shot('1menu'); await m('백업하기').click(); await pg.locator('.chk').waitFor(); await shot('2pick');
       const [d] = await Promise.all([pg.waitForEvent('download'), m('백업하기').click()]); const zipPath = `${OUT}/backup.zip`; await d.saveAs(zipPath); const today = new Date(), ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
       ok(d.suggestedFilename() === `문제스캔_백업_${ymd}.zip`, '백업 파일 이름 ' + d.suggestedFilename()); await pg.waitForFunction(() => /마지막 백업/.test(document.querySelector('.foot').textContent)); ok(true, '홈에 마지막 백업 날짜 표시'); await shot('3home');

@@ -37,6 +37,7 @@ node tests/app.test.js /tmp/fx /tmp/shots flow   # flow | persist | blocked | wi
 - [x] JPG·Word 저장: 저장 버튼 하나에서 형식 선택(PNG / JPG / Word, 출력 화면은 PDF / JPG / Word)
 - [x] 글자 인식과 TXT 저장: 한국어·영어 OCR을 기기 안에서 실행, 확인·수정 화면, Word에 글자 넣기 옵션
 - [x] 네모로 자르기(기본)와 세밀 조정, 영역 잡기 → 문제별 수정, 지운 자리에 글자 넣기
+- [x] 올리자마자 자동 정리: 처음 여는 사진은 글줄 바로 세우기, 손글씨 지우기, 문제 찾기까지 해 둔 모습으로 열리고, 단계마다 실행 취소로 되돌릴 수 있음
 
 ## 글자 인식
 - Tesseract(WebAssembly)와 한국어·영어 데이터를 `index.html`에 넣어 두고, 기능을 쓸 때만 풀어서 Worker에 올립니다. 화면을 나가면 내립니다.

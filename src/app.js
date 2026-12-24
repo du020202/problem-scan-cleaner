@@ -316,7 +316,7 @@ async function importFiles(files, open) {
       } catch (e) { bad.push(files[i].name); continue; }
       try {
         const small = draw(c, c.width, c.height, 400), det = await Eng.call('detect', { img: pixels(small) }); free(small);
-        const p = { id: uid(), folderId: id, name: `사진 ${++order}`, order, w: c.width, h: c.height, rot: 0, pts: det.pts, conf: det.conf, whole: !!det.whole, filter: { ...FILTER, ...f.filter }, strokes: [], boxes: [], rev: 1, cutsRev: 1, edited: false, thumb: thumb(c) };
+        const p = { id: uid(), folderId: id, name: `사진 ${++order}`, order, w: c.width, h: c.height, rot: 0, pts: det.pts, conf: det.conf, whole: !!det.whole, filter: { ...FILTER, ...f.filter }, strokes: [], boxes: [], rev: 1, cutsRev: 1, edited: false, todo: 1, thumb: thumb(c) };
         const blob = await toBlob(c, 'image/jpeg', .92); f.cover = f.cover || p.thumb; f.updated = Date.now();
         await Store.write([['put', 'photos', p], await Store.blobOp('p' + p.id, blob), ['put', 'folders', f]]); done++; first = first || p.id;
       } catch (e) { err = e; break; } finally { free(c); }
@@ -556,7 +556,7 @@ let ed = null;
 const TOOLS = [['auto', '자동 정리', 'wand'], ['corner', '모서리·회전', 'fit'], ['clean', '조절', 'adj'], ['erase', '지우개·글자', 'erase'], ['crop', '문제 자르기', 'crop']];
 const ADJ = [['white', '배경', '', '배경 하양'], ['red', '빨간펜', '#e0262e'], ['blue', '파란펜', '#2b48c8'], ['pencil', '연한 자국', '#9a9a9e'], ['mode', '색상']];
 const HINTS = {
-  corner: '네모의 모서리나 변을 끌어 남길 곳을 맞추세요. 종이가 비뚤면 세밀 조정을 켜세요.', auto: "그림자와 채점 자국을 지웠어요. 탭을 옮겨도 수정한 내용은 그대로 남고, 다 됐으면 오른쪽 위 버튼을 누르세요.", fine: '네 점을 하나씩 끌어 비뚤어진 종이 끝에 맞추세요. 반듯하게 펴집니다.', t: '글자를 넣을 자리를 톡 누르세요. 넣은 글자는 끌어서 옮길 수 있어요.', pclean: '여기서 바꾼 값은 이 사진의 모든 문제에 함께 적용돼요.', clean: "연필 풀이는 '지우개'의 손글씨로 골라 지우세요. '연한 자국'을 올리면 흐린 인쇄도 함께 지워질 수 있어요.",
+  corner: '네모의 모서리나 변을 끌어 남길 곳을 맞추세요. 종이가 비뚤면 세밀 조정을 켜세요.', auto: "기울기를 맞추고 그림자·채점·손글씨를 지운 뒤 문제를 찾아 둔 모습이에요. 마음에 안 드는 곳은 실행 취소하거나 아래 탭에서 고치고, 다 됐으면 오른쪽 위 버튼을 누르세요.", fine: '네 점을 하나씩 끌어 비뚤어진 종이 끝에 맞추세요. 반듯하게 펴집니다.', t: '글자를 넣을 자리를 톡 누르세요. 넣은 글자는 끌어서 옮길 수 있어요.', pclean: '여기서 바꾼 값은 이 사진의 모든 문제에 함께 적용돼요.', clean: "연필 풀이는 '지우개'의 손글씨로 골라 지우세요. '연한 자국'을 올리면 흐린 인쇄도 함께 지워질 수 있어요.",
   h: '주황색이 손글씨로 보이는 곳이에요. 톡 눌러 빼거나 더하고, 끌어서 한꺼번에 고를 수 있어요.', q: '끌어서 네모를 그리면 그 안이 하얗게 지워져요.', e: '문지른 곳이 하얗게 지워져요. 두 손가락으로 확대하고 옮길 수 있어요.', r: '지운 글씨를 되살려요. 그 자리의 펜 자국도 함께 보여요.',
   crop: '빈 곳을 끌어 문제를 감싸는 박스를 그리세요. 박스를 누르면 옮기거나 크기를 바꿀 수 있어요.'
 };
@@ -607,6 +607,7 @@ function reopen(e) {
       do {
         key = shape(e.photo); const r = await openPage({ id: e.photo.id, rot: e.photo.rot, pts: e.photo.pts.map(a => a.slice()) }, () => ed === e); if (!r) return;
         if (ed !== e) { free(r.src); free(r.orig); return; } free(e.src); free(e.orig); e.src = r.src; e.orig = r.orig; e.warped = key; e.softKey = ''; e.stale = true; mount();
+        if (e.photo.todo && !e.photo.ori && e.tab !== 'corner' && key === shape(e.photo)) await autoTurn(e, key);
       } while (key !== shape(e.photo));
       await reclean(e); if (ed === e) { orientHint(e); enter(e); }
     } finally { e.opening = null; busy(e, false); if (e.level === 2 && !e.run && !e.want) delete e.stage.dataset.dirty; }
@@ -620,11 +621,28 @@ async function orientHint(e) {
   t.innerHTML = `<span>${turn === 180 ? '글줄이 거꾸로 뒤집힌 것 같아요' : turn ? '글줄이 옆으로 누운 것 같아요' : `글줄이 ${Math.abs(tilt)}° 기울었어요`}</span><button data-a="turn">${turn ? '바로 세우기' : '수평 맞추기'}</button><button data-a="noturn" aria-label="제안 닫기">${ic('x')}</button>`; t.hidden = false;
 }
 acts.noturn = () => { ed.photo.ori.done = 1; $('.tip').hidden = true; touch(true); };
-acts.turn = async () => {
-  const e = ed, p = e.photo, { turn, tilt } = p.ori; if (e.opening) return; p.ori.done = 1; $('.tip').hidden = true; for (let i = 0; i < turn; i += 90) rotate(p);
+function applyTurn(e, turn, tilt) {
+  const p = e.photo; for (let i = 0; i < turn; i += 90) rotate(p);
   if (tilt) { let W = e.orig.width, H = e.orig.height; if (turn % 180) [W, H] = [H, W]; const a = tilt * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), m = G.squareToQuad(p.pts); setCorners(p, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => G.applyH(m, .5 + (x * W * c - y * H * s) / 2 / W, .5 + (x * W * s + y * H * c) / 2 / H))); }
-  touch(true); rec(); await reopen(e); toast('글줄에 맞춰 돌렸어요');
-};
+  touch(true); rec();
+}
+acts.turn = async () => { const e = ed, { turn, tilt } = e.photo.ori; if (e.opening) return; e.photo.ori.done = 1; $('.tip').hidden = true; applyTurn(e, turn, tilt); await reopen(e); toast('글줄에 맞춰 돌렸어요'); };
+/* ---------- 처음 여는 사진: 할 수 있는 정리를 모두 해 둔 모습으로 보여 준다. 단계마다 실행 취소로 되돌릴 수 있다 ---------- */
+async function autoTurn(e, key) {
+  const p = e.photo, r = await Eng.call('orient', { params: p.filter }).catch(() => null); if (ed !== e || !r || key !== shape(p) || e.tab === 'corner') return;
+  const turn = r.turn, tilt = Math.abs(r.tilt) >= 1.2 && Math.abs(r.tilt) < 20 ? +r.tilt.toFixed(1) : 0; p.ori = { turn, tilt, done: 1 }; if (!turn && !tilt) return;
+  applyTurn(e, turn, tilt); (e.did = e.did || []).push(turn ? '바로 세움' : '수평 맞춤');
+}
+async function autoFirst(e) {
+  const p = e.photo, did = e.did = e.did || [];
+  try {
+    const r = await scan(e); if (!r || ed !== e || e.tab === 'corner' || !p.todo) return; if (!r.guarded) { guard(e, r); fractions(e, r); sums(e, r); }
+    const l = p.strokes.length ? [] : r.items.filter(t => t.k === 2 && !t.print);
+    if (l.length) { p.strokes.push({ c: 1, w: +r.pen.toFixed(5), p: l.flatMap(t => t.p) }); l.forEach(t => t.gone = true); e.pick = null; compose(e); touch(); rec(); did.push(`손글씨 ${l.length}조각 지움`); }
+    if (!p.boxes.length && !p.auto) { p.auto = 1; if (r.boxes.length) { p.boxes = r.boxes.map(b => ({ id: uid(), ...b })); touch(); rec(); did.push(`문제 ${p.boxes.length}개 찾음`); } }
+  } catch (x) { console.error(x); }
+  if (ed !== e || e.tab === 'corner') return; delete p.todo; touch(true); panel(); if (did.length) toast(`자동 정리: ${did.join(' · ')}`); e.did = null;
+}
 // 가장 마지막 요청만 처리한다. 슬라이더를 움직이는 동안은 작은 미리보기, 손을 떼면 원래 크기
 function reclean(e, preview) {
   e.want = preview ? 1 : 2; e.stage.dataset.dirty = 1; if (e.run) return e.run;
@@ -667,10 +685,12 @@ async function setTab(t) {
   // 탭을 옮기는 것만으로는 어떤 수정도 바뀌지 않는다. 사진 줄의 작은 그림도 지금 모습으로 바꾼다
   if (e.level === 2 && !e.run && !e.stale && p.edited && e.warped === shape(p)) { p.thumb = thumb(e.disp); const m = $(`.thumbs [data-id="${p.id}"] img`); if (m) m.src = p.thumb; }
   panel(); if (!e.src || same) return; mount();
-  if (t !== 'corner' && (e.opening || e.warped !== shape(e.photo))) reopen(e).catch(x => console.error(x)); else enter(e);
+  if (t !== 'corner' && (e.opening || e.warped !== shape(e.photo) || p.todo && !p.ori)) reopen(e).catch(x => console.error(x)); else enter(e);
 }
 // 탭에 들어왔거나 사진이 막 열렸을 때 필요한 자동 작업
-function enter(e) { mark(e); if (e.tab === 'erase' && e.tool === 'h') handStart(e); if (e.tab === 'crop' && !e.photo.boxes.length && !e.photo.auto) findBoxes(e); }
+function enter(e) {
+  if (e.photo.todo && e.tab !== 'corner') { if (!e.first) e.first = autoFirst(e).finally(() => { e.first = null; if (ed === e) enter(e); }); return; }
+  mark(e); if (e.tab === 'erase' && e.tool === 'h') handStart(e); if (e.tab === 'crop' && !e.photo.boxes.length && !e.photo.auto) findBoxes(e); }
 async function findBoxes(e) {
   const r = await scan(e); if (!r || ed !== e || e.tab !== 'crop') return; const p = e.photo; p.auto = 1; const old = p.boxes; e.sel = null;
   if (!r.boxes.length) { touch(true); toast('문제를 찾지 못했어요. 직접 그려 주세요'); return; }
@@ -897,8 +917,8 @@ function overlay() {
     else { const a = handles(p).map(v => scr(...v)); s = shade(`M${l}Z`) + `<path class="crop" d="M${l}Z"/>` + [[4, 0, 1], [5, 1, 2], [6, 2, 3], [7, 3, 0]].map(([k, m, n]) => { const L = Math.hypot(q[n][0] - q[m][0], q[n][1] - q[m][1]) || 1, u = Math.min(15, L / 5), dx = (q[n][0] - q[m][0]) / L * u, dy = (q[n][1] - q[m][1]) / L * u; return `<path class="grip" d="M${f(a[k][0] - dx)} ${f(a[k][1] - dy)}L${f(a[k][0] + dx)} ${f(a[k][1] + dy)}"/>`; }).join(''); }
     s += q.map(a => `<circle class="knob" cx="${f(a[0])}" cy="${f(a[1])}" r="${e.fine ? 12 : 9}"/>`).join('');
   }
-  else if (e.tab === 'crop') p.boxes.forEach((b, i) => {
-    const [x, y] = scr(b.x, b.y), [X, Y] = scr(b.x + b.w, b.y + b.h), on = b.id === e.sel; s += `<rect class="box ${on ? 'sel' : ''}" x="${f(x)}" y="${f(y)}" width="${f(X - x)}" height="${f(Y - y)}"/><rect class="tag" x="${f(x)}" y="${f(y)}" width="28" height="24"/><text x="${f(x + 14)}" y="${f(y + 12.5)}">${i + 1}</text>`;
+  else if (e.tab === 'crop' || e.tab === 'auto') p.boxes.forEach((b, i) => {
+    const [x, y] = scr(b.x, b.y), [X, Y] = scr(b.x + b.w, b.y + b.h), on = b.id === e.sel; s += `<rect class="box ${on ? 'sel' : e.tab === 'auto' ? 'ro' : ''}" x="${f(x)}" y="${f(y)}" width="${f(X - x)}" height="${f(Y - y)}"/><rect class="tag" x="${f(x)}" y="${f(y)}" width="28" height="24"/><text x="${f(x + 14)}" y="${f(y + 12.5)}">${i + 1}</text>`;
     if (on) for (const [a, c] of [[x, y], [X, y], [X, Y], [x, Y], [(x + X) / 2, y], [(x + X) / 2, Y], [x, (y + Y) / 2], [X, (y + Y) / 2]]) s += `<circle class="knob" cx="${f(a)}" cy="${f(c)}" r="7"/>`;
   });
   if (e.k !== null && p.boxes[e.k]) { const b = p.boxes[e.k], [x, y] = scr(b.x, b.y), [X, Y] = scr(b.x + b.w, b.y + b.h); s = shade(`M${f(x)} ${f(y)}H${f(X)}V${f(Y)}H${f(x)}Z`); }

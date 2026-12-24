@@ -64,6 +64,7 @@ h1,h2,p{margin:0}
 .over .knob{fill:#fff;stroke:#0f8f69;stroke-width:4}
 .over .box{fill:#0f8f691a;stroke:#0f8f69;stroke-width:2}
 .over .box.sel{fill:#ffd84d38;stroke:#0f6b52;stroke-width:3}
+.over .box.ro{fill:none;stroke-width:1.5;stroke-dasharray:6 4}
 .over .tag{fill:#0f6b52}.over text{fill:#fff;font-weight:700;font-size:14px;text-anchor:middle;dominant-baseline:central}
 .lens{position:absolute;width:128px;height:128px;border-radius:50%;border:3px solid #fff;box-shadow:0 4px 18px #0006;top:12px;pointer-events:none;background:#777}
 .brush{position:absolute;border-radius:50%;border:2px solid #0f6b52;box-shadow:0 0 0 1px #fff;pointer-events:none}
