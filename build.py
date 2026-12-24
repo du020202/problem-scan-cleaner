@@ -4,7 +4,7 @@ import base64, pathlib, re, subprocess, sys, tempfile
 R = pathlib.Path(__file__).resolve().parent; S = R / 'src'
 read = lambda n: (S / n).read_text('utf-8')
 css, tmpl = read('app.css'), read('index.tmpl.html')
-js = '\n'.join(read(n) for n in ('engine.js', 'store.js', 'layout.js', 'pdf.js', 'app.js'))
+js = '\n'.join(read(n) for n in ('engine.js', 'store.js', 'layout.js', 'pdf.js', 'backup.js', 'app.js'))
 js = re.sub(r"if \(typeof module !== 'undefined'\) module\.exports = \w+;\n", '', js)
 assert '</script' not in js
 # 화면 문구에 쓰인 글자 + 폴더 이름에 자주 쓰는 글자만 담는다. 그 밖의 글자는 시스템 글꼴로 표시된다

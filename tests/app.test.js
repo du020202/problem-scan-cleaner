@@ -1,5 +1,5 @@
 /* 화면 흐름 검사: node tests/app.test.js <사진 폴더> <스크린샷 폴더> <묶음>
-   묶음: flow | persist | blocked | wide | m2 | m3 | ui | real(직접 준비한 사진) */
+   묶음: flow | persist | blocked | wide | m2 | m3 | ui | backup | real(직접 준비한 사진) */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const [, , FX, OUT, CASE] = process.argv, html = fs.readFileSync(path.join(__dirname, '../index.html')); let bad = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); if (!c) bad++; };
@@ -60,8 +60,8 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
       await ctx.setOffline(true); await a('openFolder').click(); await a('openPhoto').click(); await idle(); await shot('dark-edit');
       await tool('corner'); const b0 = (await db('photos'))[0]; await a('rotate').click(); await idle(); const b1 = (await saved())[0]; ok(b1.rot === 90 && Math.abs(b1.boxes[0].w - b0.boxes[0].h) < 1e-6, '회전하면 박스도 함께 회전'); await shot('rotated');
       await a('undo').click(); await idle(); const b2 = (await saved())[0]; ok(b2.rot === 0 && Math.abs(b2.boxes[0].w - b0.boxes[0].w) < 1e-6, '회전 실행 취소'); await a('redo').click(); await idle();
-      await tool('crop'); await a('put').click(); await pg.locator('.card.cut').waitFor(); ok(true, '오프라인에서 컷 담기'); await pg.goBack(); await pg.locator('[data-a=wipe]').waitFor(); ok(true, '기기 뒤로 가기로 홈 이동');
-      await a('wipe').click(); await shot('wipe'); await m('모두 비우기').click(); await pg.locator('.empty').waitFor(); ok((await db('photos')).length + (await db('blobs')).length + (await db('cuts')).length === 0, '비우기 후 데이터 0건');
+      await tool('crop'); await a('put').click(); await pg.locator('.card.cut').waitFor(); ok(true, '오프라인에서 컷 담기'); await pg.goBack(); await a('homeMenu').waitFor(); ok(true, '기기 뒤로 가기로 홈 이동');
+      await a('homeMenu').click(); await m('모두 비우기').click(); await pg.locator('.modal h2', { hasText: '모두 비울까요' }).waitFor(); await shot('wipe'); await m('모두 비우기').click(); await pg.locator('.empty').waitFor(); ok((await db('photos')).length + (await db('blobs')).length + (await db('cuts')).length === 0, '비우기 후 데이터 0건');
     } else if (CASE === 'blocked') {
       await start(); await pg.addInitScript(() => { Object.defineProperty(window, 'indexedDB', { get() { throw new DOMException('blocked', 'SecurityError'); } }); Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } }); window.Worker = function () { throw new Error('blocked'); }; });
       await pg.goto(url); ok(await pg.getByText('닫으면 사라져요').isVisible(), '저장소가 막히면 안내'); await up(['p1.jpg']); await title('사진 1'); await idle(); await tool('crop'); await clear(); await a('put').click(); await pg.locator('.card.cut').waitFor(); ok(true, 'IndexedDB·Worker 차단 상태로 완주(홈에서 바로 올리기)');
@@ -150,6 +150,78 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
       // 설명은 처음 한 번만, 다시 홈에서 올리면 같은 날짜 폴더
       await a('back').click(); await pg.locator('.card.photo').first().waitFor(); await a('openPhoto').click(); await idle(); let again = 0; for (const t of ['corner', 'clean', 'erase', 'crop']) { await tool(t); again += await a('hintOk').count(); } ok(!again, '긴 설명은 처음 한 번만 보임');
       await a('back').click(); await pg.locator('.card.photo').first().waitFor(); await a('back').click(); await pg.locator('.card').first().waitFor(); await shot('home'); await up(['p3.jpg']); await title('사진 3'); await idle(); ok((await db('folders')).length === 1 && (await db('photos')).length === 3, '같은 날 다시 올리면 같은 폴더에 이어 담고 새 사진을 엶');
+    } else if (CASE === 'backup') {
+      // 백업 → 삭제 → 복원, 두 번 불러오기, 손상된 백업, 공간 부족, 취소
+      await start(); await pg.goto(url); await mk('분수 <b>1</b>단원'); await up(['p1.jpg', 'p2.jpg']); await title('사진 1'); await idle();
+      await tool('clean'); await a('adj', '[data-k=red]').click(); await pg.locator('[data-f=red]').fill('35'); await idle(); await tool('erase'); await kind('e'); await drag(.1, .053, .44, .053); await kind('q'); await drag(.5, .3, .9, .4);
+      await tool('crop'); await pg.waitForFunction(() => document.querySelectorAll('.over .tag').length === 6); await a('put').click(); await title('사진 2'); await idle(); await tool('corner'); await a('rotate').click(); await idle(); await tool('crop'); await clear(); await drag(.1, .1, .6, .4); await a('done').click(); await pg.locator('.card.cut').nth(6).waitFor();
+      // 전체 내용을 id와 무관하게 비교할 수 있는 모양으로 뽑는다. 이미지는 해시로 비교한다
+      const dump = () => pg.evaluate(async () => {
+        const all = s => new Promise(k => { const q = indexedDB.open('problem-scan-cleaner'); q.onsuccess = () => { const r = q.result.transaction(s).objectStore(s).getAll(); r.onsuccess = () => { q.result.close(); k(r.result); }; }; });
+        const [fs, ps, cs, bs] = await Promise.all(['folders', 'photos', 'cuts', 'blobs'].map(all)), hash = new Map(); for (const b of bs) hash.set(b.id, b.type + ':' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', b.buf))].slice(0, 8).join('.'));
+        const links = []; let orphans = bs.length;
+        const out = fs.sort((a, b) => a.created - b.created || (a.name < b.name ? -1 : 1)).map(f => ({ name: f.name, cover: !!f.cover, filter: f.filter, updated: f.updated,
+          photos: ps.filter(p => p.folderId === f.id).sort((a, b) => a.order - b.order).map(p => { orphans--; if (!hash.has('p' + p.id)) links.push('사진 이미지 없음'); return { name: p.name, order: p.order, w: p.w, h: p.h, rot: p.rot, pts: p.pts, conf: p.conf, whole: p.whole, filter: p.filter, strokes: p.strokes, boxes: p.boxes.map(b => [b.x, b.y, b.w, b.h]), rev: p.rev, cutsRev: p.cutsRev, edited: p.edited, thumb: p.thumb, ori: p.ori, th: p.th, img: hash.get('p' + p.id) }; }),
+          cuts: cs.filter(c => c.folderId === f.id).sort((a, b) => a.order - b.order).map(c => { orphans -= 2; const p = ps.find(p => p.id === c.photoId); if (c.photoId && (!p || !p.boxes.some(b => 'c' + b.id === c.id))) links.push('컷과 박스 연결 끊김'); if (!hash.has('c' + c.id) || !hash.has('o' + c.id)) links.push('컷 이미지 없음'); return { name: c.name, order: c.order, num: c.num, w: c.w, h: c.h, th: c.th, thumb: c.thumb, from: p ? p.name + '#' + p.boxes.findIndex(b => 'c' + b.id === c.id) : null, clean: hash.get('c' + c.id), orig: hash.get('o' + c.id) }; }) }));
+        const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => [k, canon(v[k])])) : v;
+        return { out: canon(out), links, orphans, n: [fs.length, ps.length, cs.length, bs.length], ids: [...fs, ...ps, ...cs].map(x => x.id).sort().join() };
+      });
+      const A = await dump(); ok(A.n.join() === '1,2,7,16' && !A.links.length && !A.orphans && A.out[0].photos[0].strokes.length === 2 && A.out[0].photos[1].rot === 90, `준비: 폴더 1 · 사진 2 · 컷 7 · 이미지 16`);
+      await a('back').click(); await a('homeMenu').click(); await shot('1menu'); await m('백업하기').click(); await pg.locator('.chk').waitFor(); await shot('2pick');
+      const [d] = await Promise.all([pg.waitForEvent('download'), m('백업하기').click()]); const zipPath = `${OUT}/backup.zip`; await d.saveAs(zipPath); const today = new Date(), ymd = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+      ok(d.suggestedFilename() === `문제스캔_백업_${ymd}.zip`, '백업 파일 이름 ' + d.suggestedFilename()); await pg.waitForFunction(() => /마지막 백업/.test(document.querySelector('.foot').textContent)); ok(true, '홈에 마지막 백업 날짜 표시'); await shot('3home');
+      const wipe = async () => { await a('homeMenu').click(); await m('모두 비우기').click(); await pg.locator('.modal h2', { hasText: '모두 비울까요' }).waitFor(); await m('모두 비우기').click(); await pg.locator('.empty').waitFor(); };
+      const load = async (file, go = true) => { await pg.setInputFiles('#bk', file); if (go) { await pg.locator('.modal h2', { hasText: '백업 불러오기' }).waitFor(); } };
+      await wipe(); ok((await dump()).n.join() === '0,0,0,0', '앱 데이터 삭제');
+      await load(zipPath); const txt = await pg.locator('.modal p').first().textContent(); ok(/폴더 1개 · 사진 2장 · 컷 7개/.test(txt), '불러오기 전에 개수 표시: ' + txt.split('\n')[0]); await shot('4confirm'); await m('불러오기').click(); await pg.locator('.card').first().waitFor();
+      const B = await dump(); { const diff = (x, y, p) => { if (JSON.stringify(x) === JSON.stringify(y)) return; if (x && y && typeof x === 'object' && typeof y === 'object') { for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) diff(x[k], y[k], p + '.' + k); } else console.log('  다름', p, String(JSON.stringify(x)).slice(0, 60), String(JSON.stringify(y)).slice(0, 60)); }; diff(A.out, B.out, ''); }
+      ok(JSON.stringify(B.out) === JSON.stringify(A.out), '복원 후 폴더·사진·컷·보정값·지우개 기록·박스·순서·이미지가 모두 같음'); ok(!B.links.length && !B.orphans && B.ids !== A.ids, 'id는 모두 새로 만들고 폴더·사진·박스·컷·이미지 연결 유지');
+      ok(await pg.evaluate(() => !window.__x && document.querySelector('.card b').textContent === '분수 <b>1</b>단원' && !document.querySelector('.card b b')), '이름의 HTML은 글자로만 표시');
+      // 이어서 편집
+      await a('openFolder').click(); await a('tab', '[data-t=photos]').click(); await a('openPhoto').click(); await idle(); await tool('erase'); await kind('e'); const s0 = await sum(); await a('undo').count(); await drag(.1, .2, .4, .2); ok(await sum() < s0, '복원한 사진을 이어서 편집'); await a('undo').click(); await pg.waitForTimeout(200);
+      await tool('crop'); ok(await boxes() === 6, '복원한 박스 6개'); await a('back').click(); await pg.locator('.card.photo').first().waitFor(); await a('back').click(); await pg.locator('.card').first().waitFor();
+      // 같은 백업을 한 번 더
+      const C0 = await dump(); await load(zipPath); await m('불러오기').click(); await pg.waitForFunction(() => document.querySelectorAll('.card').length === 2); const C = await dump();
+      ok(C.n.join() === '2,4,14,32' && !C.links.length && !C.orphans && C.out.filter(f => JSON.stringify({ ...f, name: 0 }) === JSON.stringify({ ...C0.out[0], name: 0 })).length >= 1 && C0.ids.split(',').every(i => C.ids.split(',').includes(i)), '같은 백업을 두 번 불러와도 기존 자료는 그대로, 새 폴더로 추가');
+      ok(C.out.map(f => f.name).sort().join('|') === '분수 <b>1</b>단원|분수 <b>1</b>단원 (2)', '같은 이름 폴더는 덮어쓰지 않고 (2)로 추가'); await shot('5twice');
+      // 손상된 백업들: 기존 자료가 그대로여야 한다
+      const raw = fs.readFileSync(zipPath), cut = `${OUT}/bad-cut.zip`, junk = `${OUT}/bad-junk.zip`, flip = `${OUT}/bad-flip.zip`; fs.writeFileSync(cut, raw.subarray(0, raw.length >> 1)); fs.writeFileSync(junk, Buffer.from(Array.from({ length: 5000 }, (_, i) => i * 7 % 256)));
+      const at = raw.indexOf(Buffer.from('blobs/p')), bad = Buffer.from(raw); bad[at + 2000] ^= 255; fs.writeFileSync(flip, bad);
+      // 내용 설명(manifest)을 바꾼 백업은 앱의 ZIP 코드를 빌려 만든다
+      const remake = async (name, fn) => { const b64 = await pg.evaluate(async ([b, fn]) => { const file = new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], 'b.zip'), ents = await Zip.read(file), z = Zip.writer(); let m = JSON.parse(new TextDecoder().decode(await Zip.get(file, ents.get('manifest.json')))); const drop = new Set(), X = '<img src=x onerror=window.__x=1>';
+        const edits = { newer() { m.format = 99; }, app() { m.app = 'other'; }, json() { m = '{"app":'; }, link() { m.photos[0].folderId = 'zzzzzzzz'; }, type() { m.photos[0].strokes[0].p = [X, 1]; }, id() { m.folders[0].id = X; }, missing() { drop.add('blobs/p' + m.photos[1].id); }, keep() {},
+          xss() { m.folders[0].name = X; m.photos[0].name = '<svg onload=window.__x=1>'; m.cuts[0].name = '"><script>window.__x=1<' + '/script>'; m.photos[0].thumb = 'javascript:window.__x=1'; m.folders[0].cover = 'data:text/html;base64,PHNjcmlwdD53aW5kb3cuX194PTE8L3NjcmlwdD4='; m.folders[0].extra = { a: 1 }; m.photos[0].filter.mode = '<b>'; } }; edits[fn](); await z.add('manifest.json', new Blob([typeof m === 'string' ? m : JSON.stringify(m)])); for (const [n, e] of ents) if (n !== 'manifest.json' && !drop.has(n)) await z.add(n, new Blob([await Zip.get(file, e)])); const u = new Uint8Array(await z.end().arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }, [raw.toString('base64'), fn]); const p = `${OUT}/${name}.zip`; fs.writeFileSync(p, Buffer.from(b64, 'base64')); return p; };
+      const cases = [['잘린 파일', cut], ['zip이 아닌 파일', junk], ['이미지 한 바이트가 바뀐 파일', flip, true],
+        ['더 새로운 형식 버전', await remake('bad-newer', 'newer')], ['다른 앱의 파일', await remake('bad-app', 'app')], ['JSON이 깨진 설명', await remake('bad-json', 'json')],
+        ['없는 폴더를 가리키는 사진', await remake('bad-link', 'link')], ['숫자 자리에 글자', await remake('bad-type', 'type')], ['이상한 id', await remake('bad-id', 'id')],
+        ['이미지가 빠진 백업', await remake('bad-missing', 'missing')], ['이미지가 아닌 내용', await remake('bad-kind', 'keep'), true]];
+      // 마지막 경우: 사진 이미지 자리에 다른 파일을 넣는다
+      { const p = await pg.evaluate(async b => { const file = new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], 'b.zip'), ents = await Zip.read(file), z = Zip.writer(), m = JSON.parse(new TextDecoder().decode(await Zip.get(file, ents.get('manifest.json')))); await z.add('manifest.json', new Blob([JSON.stringify(m)])); let first = true; for (const [n, e] of ents) if (n !== 'manifest.json') { await z.add(n, first && n.startsWith('blobs/c') ? new Blob(['<script>window.__x=1</script>'.repeat(50)]) : new Blob([await Zip.get(file, e)])); if (n.startsWith('blobs/c')) first = false; } const u = new Uint8Array(await z.end().arrayBuffer()); let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }, raw.toString('base64')); fs.writeFileSync(cases[cases.length - 1][1], Buffer.from(p, 'base64')); }
+      const safe0 = JSON.stringify(await dump()); let allSafe = true;
+      for (const [name, file, late] of cases) {
+        await load(file, false); if (late) { await pg.locator('.modal h2', { hasText: '백업 불러오기' }).waitFor(); await m('불러오기').click(); }
+        await pg.locator('.modal h2', { hasText: /불러올 수 없어요|불러오지 못했어요/ }).waitFor(); const why = (await pg.locator('.modal p').first().textContent()).split('\n')[0]; if (name === '이미지 한 바이트가 바뀐 파일') await shot('6damaged'); await m('확인').click();
+        const same = JSON.stringify(await dump()) === safe0; if (!same) allSafe = false; console.log(`  ${same ? '안전' : '바뀜!'} ${name} → "${why}"`);
+      }
+      ok(allSafe, `손상되거나 형식이 틀린 백업 ${cases.length}가지: 이유를 알리고 기존 자료와 이미지 개수 그대로`); ok(!await pg.evaluate(() => window.__x), '백업에 든 HTML·스크립트는 실행되지 않음');
+      // HTML이 든 이름은 형식이 맞으므로 복원되지만 글자로만 보인다
+      const xss = await remake('xss', 'xss');
+      await load(xss); await m('불러오기').click(); await pg.waitForFunction(() => document.querySelectorAll('.card').length === 3); await pg.locator('.card', { hasText: '<img src=x' }).locator('[data-a=openFolder]').click(); await pg.locator('.card.cut').first().waitFor(); await shot('7xss'); await a('openCut').click(); await m('닫기').click(); await a('tab', '[data-t=photos]').click(); await a('openPhoto').click(); await idle(); await tool('clean');
+      const xp = (await db('photos')).find(p => p.name.startsWith('<svg')); ok(!await pg.evaluate(() => window.__x) && xp.filter.mode === 'gray' && (await db('folders')).every(f => !f.extra && !/text\/html/.test(f.cover || '')), 'HTML이 든 이름·그림 주소: 실행되지 않고, 틀린 값은 기본값으로, 모르는 값은 버림'); await a('back').click(); await pg.locator('.card.photo').first().waitFor(); await a('back').click(); await pg.locator('.card').first().waitFor();
+      // 저장 공간 부족: 일부만 복원된 상태가 남지 않는다
+      const D0 = JSON.stringify(await dump()); await pg.evaluate(() => { const put = IDBObjectStore.prototype.put; let n = 0; window.__put = put; IDBObjectStore.prototype.put = function (...a) { if (this.name === 'blobs' && ++n > 5) throw new DOMException('full', 'QuotaExceededError'); return put.apply(this, a); }; });
+      await load(zipPath); await m('불러오기').click(); await pg.getByText('저장 공간이 부족해요').waitFor(); await shot('8full'); await m('확인').click(); ok(JSON.stringify(await dump()) === D0, '저장 공간 부족: 이유를 알리고, 쓰던 이미지 5개를 지워 기존 상태 그대로');
+      // 취소: 세 번째 이미지를 쓰는 순간 취소 버튼을 누른다
+      await pg.evaluate(() => { let n = 0; IDBObjectStore.prototype.put = function (...a) { if (this.name === 'blobs' && ++n === 3) document.querySelector('.modal .btn').click(); return window.__put.apply(this, a); }; });
+      await load(zipPath); await pg.locator('.modal .prog').waitFor({ state: 'attached', timeout: 100 }).catch(() => {}); await m('불러오기').click(); await pg.waitForFunction(() => /취소했어요/.test((document.querySelector('#toast') || {}).textContent)); ok(JSON.stringify(await dump()) === D0, '진행 중 취소: 기존 상태 그대로'); await pg.evaluate(() => { IDBObjectStore.prototype.put = window.__put; });
+      // 도중에 앱이 꺼진 경우: 주인 없는 이미지를 다음 실행 때 치운다
+      await pg.evaluate(() => new Promise(k => { const q = indexedDB.open('problem-scan-cleaner'); q.onsuccess = () => { const t = q.result.transaction('blobs', 'readwrite'); t.objectStore('blobs').put({ id: 'pghost0001', type: 'image/jpeg', buf: new ArrayBuffer(10) }); t.oncomplete = () => { q.result.close(); localStorage.setItem('psc-restoring', JSON.stringify(['pghost0001', 'p' + 'x'])); k(); }; }; }));
+      await pg.reload(); await pg.locator('.card').first().waitFor(); ok(JSON.stringify(await dump()) === D0 && !await pg.evaluate(() => localStorage.getItem('psc-restoring')), '복원 도중 꺼졌다 켜면 남은 조각을 정리');
+      // 폴더를 골라 백업, 7일 알림
+      await a('homeMenu').click(); await m('백업하기').click(); await pg.locator('.chk [data-all]').uncheck(); await pg.locator('.chk [data-id]').first().check(); const [d2] = await Promise.all([pg.waitForEvent('download'), m('백업하기').click()]); await d2.saveAs(`${OUT}/backup-one.zip`);
+      const one = await pg.evaluate(async b => { const f = new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], 'b.zip'), o = await Backup.open(f); return [o.data.folders.length, o.ents.size]; }, fs.readFileSync(`${OUT}/backup-one.zip`).toString('base64')); ok(one[0] === 1, `고른 폴더만 백업 (폴더 ${one[0]}개, 파일 ${one[1]}개)`);
+      await pg.evaluate(() => new Promise(k => { localStorage.setItem('psc-backup-at', String(Date.now() - 9 * 864e5)); const q = indexedDB.open('problem-scan-cleaner'); q.onsuccess = () => { const t = q.result.transaction('folders', 'readwrite'), s = t.objectStore('folders'); s.getAll().onsuccess = e => e.target.result.forEach(f => s.put({ ...f, backedAt: Date.now() - 9 * 864e5, updated: Date.now() })); t.oncomplete = () => { q.result.close(); k(); }; }; }));
+      await pg.reload(); await pg.locator('.remind').waitFor(); const rm = await pg.locator('.remind span').textContent(); ok(/백업한 지 9일/.test(rm), '7일 넘게 백업하지 않은 새 작업을 한 줄로 알림: ' + rm); await shot('9remind');
     } else if (CASE === 'real') {
       await start(); await pg.goto(url); const fs2 = fs.readdirSync(FX).filter(f => /\.jpe?g$/.test(f)); await up(fs2); await title('사진 1'); await idle();
       for (let i = 0; i < fs2.length; i++) {

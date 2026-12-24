@@ -12,6 +12,7 @@ python3 build.py
 ## 구조
 - `src/engine.js`: 모서리 감지, 원근 보정, 정리 필터 (DOM을 쓰지 않아 Worker에서 실행)
 - `src/store.js`: IndexedDB 저장소
+- `src/backup.js`: 백업 파일(무압축 ZIP) 읽기·쓰기와 형식 검사
 - `src/app.js`, `src/app.css`, `src/index.tmpl.html`: 화면
 - `tests/`: 합성 시험지로 하는 검사 (Playwright 필요)
 
@@ -20,14 +21,22 @@ python3 build.py
 node tests/engine.test.js
 node tests/fixtures.js /tmp/fx
 mkdir -p /tmp/shots
-node tests/app.test.js /tmp/fx /tmp/shots flow   # flow | persist | blocked | wide | m2 | m3
+node tests/app.test.js /tmp/fx /tmp/shots flow   # flow | persist | blocked | wide | m2 | m3 | ui | backup
 ```
 
 ## 진행 상황
 - [x] M1: 폴더, 업로드·촬영, 보정, 지우개, 수동 박스, PNG 저장
 - [x] M2: 자동 문제 박스, 손글씨 골라 지우기, 글줄 방향 회전 제안, 컷 선택·이동, ZIP
 - [x] M3: A4 자동 배치(1열·2열, 풀이 여백, 원본 포함), 인쇄, PDF 저장
-- [ ] M4: 다듬기, 스토어 요건
+- [x] 편집 화면 개편: 홈에서 바로 올리기, 도구 한 줄, 모든 도구에 실행 취소
+- [x] 백업과 복원: `문제스캔_백업_날짜.zip` 하나로 내보내고, 기존 자료에 추가로 불러오기
+- [ ] JPG·Word 저장
+- [ ] 글자 인식과 TXT 저장
+
+## 백업 파일 형식 (버전 1)
+- `manifest.json`: `app`, `format`, 만든 날짜, 폴더·사진·컷 레코드(보정값, 지우개 기록, 박스, 순서 포함)
+- `blobs/p<사진 id>`: 원본 사진, `blobs/c<컷 id>`: 컷 깨끗본, `blobs/o<컷 id>`: 컷 원본
+- 불러올 때 모든 id를 새로 만들고, 값은 정해진 타입·범위만 받아들입니다. 모든 이미지를 먼저 쓴 뒤 레코드를 한 번에 쓰므로 실패하면 기존 상태 그대로입니다.
 
 ## 글꼴
 Pretendard (SIL Open Font License 1.1). 라이선스 전문은 `src/font/OFL-LICENSE.txt`에 있습니다.

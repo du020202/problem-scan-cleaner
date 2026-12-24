@@ -115,7 +115,7 @@ views.home = async () => {
   const fs = (await Store.all('folders')).sort((a, b) => b.updated - a.updated);
   const n = await Promise.all(fs.map(f => Promise.all([Store.count('photos', f.id), Store.count('cuts', f.id)])));
   let used = ''; try { const e = await navigator.storage.estimate(); used = `이 앱이 쓰는 저장 공간 약 ${Math.max(1, Math.round(e.usage / 1048576))}MB`; } catch (e) {}
-  app.innerHTML = topbar('문제 스캔 클리너', false, `<button class="ib" data-a="newFolder" aria-label="새 폴더">${ic('fplus')}</button>`) + `<main class="scroll"><div class="wrap">${badge}${tempNote()}` + (fs.length ? `<div class="grid">${fs.map((f, i) => `<div class="card"><button class="open" data-a="openFolder" data-id="${f.id}">${f.cover ? `<img class="pic" alt="" src="${f.cover}">` : `<span class="pic none">${ic('folder')}</span>`}<span class="meta" style="display:block"><b>${esc(f.name)}</b><small>사진 ${n[i][0]} · 컷 ${n[i][1]}</small></span></button><button class="ib" data-a="folderMenu" data-id="${f.id}" aria-label="${esc(f.name)} 폴더 메뉴">${ic('dots')}</button></div>`).join('')}</div><div class="foot"><span>${used}</span><button class="btn s d" data-a="wipe">${ic('trash')}모두 비우기</button></div>`
+  app.innerHTML = topbar('문제 스캔 클리너', false, `<button class="ib" data-a="newFolder" aria-label="새 폴더">${ic('fplus')}</button><button class="ib" data-a="homeMenu" aria-label="백업과 관리 메뉴">${ic('dots')}</button>`) + `<main class="scroll"><div class="wrap">${badge}${tempNote()}${remind(fs)}` + (fs.length ? `<div class="grid">${fs.map((f, i) => `<div class="card"><button class="open" data-a="openFolder" data-id="${f.id}">${f.cover ? `<img class="pic" alt="" src="${f.cover}">` : `<span class="pic none">${ic('folder')}</span>`}<span class="meta" style="display:block"><b>${esc(f.name)}</b><small>사진 ${n[i][0]} · 컷 ${n[i][1]}</small></span></button><button class="ib" data-a="folderMenu" data-id="${f.id}" aria-label="${esc(f.name)} 폴더 메뉴">${ic('dots')}</button></div>`).join('')}</div><div class="foot"><span>${used}</span><span class="bk">${lastBackup(fs) ? `마지막 백업 ${day(lastBackup(fs))}` : '아직 백업한 적이 없어요'}</span></div>`
     : `<div class="empty"><svg class="art" viewBox="0 0 148 112" aria-hidden="true"><rect x="8" y="16" width="62" height="82" rx="4" fill="#cbb98f" transform="rotate(-7 39 57)"/><path d="M20 40l38-5M22 52l38-5M23 64l26-3" stroke="#7d6f4d" stroke-width="4" stroke-linecap="round"/><path d="M18 78q14-16 30-2" stroke="#d2493d" stroke-width="4" fill="none" stroke-linecap="round"/><rect x="78" y="16" width="62" height="82" rx="4" fill="#fff" stroke="#0f6b52" stroke-width="3"/><path d="M90 36h38M90 50h38M90 64h24" stroke="#16241e" stroke-width="4" stroke-linecap="round"/></svg><h2>사진을 올려 시작하세요</h2><p>시험지 사진을 올리면 그림자와 채점 자국을 지우고, 문제별로 잘라 모아 둘 수 있어요. 오늘 날짜 폴더에 자동으로 담깁니다.</p></div>`)
     + `</div></main><div class="bar"><button class="btn" data-a="shoot">${ic('camera')}촬영</button><button class="btn p" data-a="pick">${ic('image')}사진 선택</button></div>`;
 };
@@ -136,7 +136,61 @@ acts.folderMenu = async b => {
     await Store.write([['del', 'folders', f.id], ...ps.flatMap(p => [['del', 'photos', p.id], ['del', 'blobs', 'p' + p.id]]), ...cs.flatMap(delCut)]).catch(saveFailed); go({ n: 'home' }); toast('폴더를 삭제했어요');
   }
 };
-acts.wipe = async () => { if (await sure('모두 비울까요?', '모든 폴더, 사진, 컷이 이 기기에서 지워지고 되돌릴 수 없어요.', '모두 비우기')) { await Store.clear().catch(saveFailed); go({ n: 'home' }); toast('모두 비웠어요'); } };
+acts.wipe = async () => { if (await sure('모두 비울까요?', '모든 폴더, 사진, 컷이 이 기기에서 지워지고 되돌릴 수 없어요. 남겨 둘 자료는 먼저 백업해 주세요.', '모두 비우기')) { await Store.clear().catch(saveFailed); go({ n: 'home' }); toast('모두 비웠어요'); } };
+acts.homeMenu = async () => { const v = await ask({ title: '백업과 관리', text: '백업 파일 하나에 폴더, 원본 사진, 컷, 보정값이 모두 담겨요. 다른 기기나 브라우저에서 불러와 이어서 편집할 수 있어요.', vertical: true, acts: [['백업하기', 'backup', 'p'], ['백업 불러오기', 'restore'], ['모두 비우기', 'wipe', 'd'], ['닫기', null]] }); if (v) acts[v](); };
+
+/* ---------- 백업과 복원 ---------- */
+const day = t => { const d = new Date(t); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`; }, WEEK = 7 * 864e5;
+const lastBackup = fs => Math.max(+pref('psc-backup-at') || 0, ...fs.map(f => f.backedAt || 0));
+// 7일 넘게 백업하지 않은 새 작업이 있으면 한 줄로 알린다
+function remind(fs) {
+  const fresh = fs.filter(f => f.updated > (f.backedAt || 0)); if (!fresh.length) return ''; const last = lastBackup(fs), since = last || Math.min(...fresh.map(f => f.created)); if (Date.now() - since < WEEK) return '';
+  return `<p class="remind"><span>${last ? `백업한 지 ${Math.floor((Date.now() - last) / 864e5)}일 지났어요.` : '아직 백업한 적이 없어요.'} 새로 작업한 폴더 ${fresh.length}개</span><button data-a="backup">백업하기</button></p>`;
+}
+const size = n => n > 1048576 * 1024 ? (n / 1073741824).toFixed(1) + 'GB' : Math.max(1, Math.round(n / 1048576)) + 'MB';
+acts.backup = async () => {
+  const fs = (await Store.all('folders')).sort((a, b) => b.updated - a.updated); if (!fs.length) return info('백업할 자료가 없어요', '사진을 올린 뒤에 백업할 수 있어요.');
+  const r = await ask({ title: '백업하기', text: '백업할 폴더를 고르세요. 파일 하나로 저장됩니다.', html: `<div class="chk"><label><input type="checkbox" data-all checked><b>전체 (${fs.length}개)</b></label>${fs.map(f => `<label><input type="checkbox" data-id="${f.id}" checked><span>${esc(f.name)}</span></label>`).join('')}</div>`, acts: [['취소', null], ['백업하기', true, 'p']],
+    onOpen: d => { const all = $('[data-all]', d), each = [...d.querySelectorAll('[data-id]')], go = d.querySelector('.btn.p'); d.addEventListener('change', x => { if (x.target === all) each.forEach(c => c.checked = all.checked); else all.checked = each.every(c => c.checked); go.disabled = !each.some(c => c.checked); d.pickedIds = each.filter(c => c.checked).map(c => c.dataset.id); }); d.pickedIds = each.map(c => c.dataset.id); picks = d; } });
+  if (!r) return; const ids = new Set(picks.pickedIds), sel = fs.filter(f => ids.has(f.id)), bar = progress('백업 파일을 만드는 중');
+  try {
+    const photos = [], cuts = []; for (const f of sel) { photos.push(...await Store.inFolder('photos', f.id)); cuts.push(...await Store.inFolder('cuts', f.id)); }
+    const data = { folders: sel, photos, cuts }, keys = Backup.keys(data), z = Zip.writer(), now = new Date();
+    await z.add('manifest.json', new Blob([JSON.stringify({ app: Backup.APP, format: Backup.FORMAT, created: now.toISOString(), counts: { folders: sel.length, photos: photos.length, cuts: cuts.length }, folders: sel.map(({ backedAt, ...f }) => f), photos, cuts })]));
+    for (let i = 0; i < keys.length; i++) { if (bar.stopped) { bar.end(); return; } bar.set(i, keys.length, '개'); const b = await Store.blob(keys[i]); if (!b) throw Object.assign(new Error('missing'), { code: 'missing' }); await z.add('blobs/' + keys[i], b); }
+    if (bar.stopped) { bar.end(); return; } const out = z.end(); bar.end(); saveFile(out, Backup.name(now)); pref('psc-backup-at', String(+now));
+    await Store.write(sel.map(f => ['put', 'folders', { ...f, backedAt: +now }])).catch(() => {}); if (view.n === 'home') go(view); toast(`백업 파일을 저장했어요 (${size(out.size)})`);
+  } catch (e) { console.error(e); bar.end(); info('백업하지 못했어요', e.code === 'big' ? '자료가 4GB를 넘어 파일 하나에 담을 수 없어요. 폴더를 나눠서 백업해 주세요.' : e.code === 'missing' ? '일부 사진을 읽지 못했어요. 폴더를 나눠서 다시 시도해 주세요.' : '메모리나 저장 공간이 부족할 수 있어요. 폴더를 나눠서 다시 시도해 주세요.'); }
+};
+let picks = null;
+acts.restore = () => $('#bk').click();
+$('#bk').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) restore(f); };
+const WHY = { damaged: '파일이 손상됐거나 끝까지 받아지지 않았어요. 백업 파일을 다시 받아서 시도해 주세요.', format: '문제 스캔 클리너의 백업 파일이 아니거나 내용이 올바르지 않아요.', newer: '더 새로운 버전의 앱에서 만든 백업이에요. 앱을 최신으로 바꾼 뒤 불러와 주세요.', big: '백업 파일이 너무 커서 이 기기에서 열 수 없어요.', full: '이 기기의 저장 공간이 부족해요. 필요 없는 폴더를 지우거나 공간을 비운 뒤 다시 시도해 주세요.' };
+const JOURNAL = 'psc-restoring';
+// 복원하다 앱이 꺼졌으면, 주인(사진·컷 레코드)이 없는 이미지를 지운다
+async function sweep() {
+  let l; try { l = JSON.parse(pref(JOURNAL) || 'null'); } catch (e) {} if (!Array.isArray(l)) return;
+  try { const ops = []; for (const k of l) if (typeof k === 'string' && !await Store.get(k[0] === 'p' ? 'photos' : 'cuts', k.slice(1))) ops.push(['del', 'blobs', k]); await Store.write(ops); try { localStorage.removeItem(JOURNAL); } catch (e) {} } catch (e) { console.error(e); }
+}
+async function restore(file) {
+  let bk; try { bk = await Backup.open(file); } catch (e) { console.warn(e); return info('백업을 불러올 수 없어요', (WHY[e.code] || WHY.damaged) + '\n기존 자료는 그대로 있어요.'); }
+  const d = bk.data; if (!d.folders.length) return info('백업에 담긴 자료가 없어요', '빈 백업 파일이에요.');
+  const made = Date.parse(d.created); if (!await ask({ title: '백업 불러오기', text: `폴더 ${d.folders.length}개 · 사진 ${d.photos.length}장 · 컷 ${d.cuts.length}개${made ? `\n${day(made)}에 만든 백업` : ''} (${size(bk.bytes)})\n\n지금 있는 자료는 그대로 두고 새 폴더로 추가합니다.`, acts: [['취소', null], ['불러오기', true, 'p']] })) return;
+  const bar = progress('백업을 불러오는 중'), done = [], undo = () => Store.write(done.map(k => ['del', 'blobs', k])).catch(x => console.error(x)); let err = null;
+  try {
+    try { const q = await navigator.storage.estimate(); if (!Store.temporary && q.quota && q.quota - q.usage < bk.bytes * 1.05) throw Object.assign(new Error('full'), { code: 'full' }); } catch (e) { if (e.code) throw e; }
+    const m = Backup.remap(d, uid, (await Store.all('folders')).map(f => f.name)); pref(JOURNAL, JSON.stringify(m.blobs.map(b => b[1])));
+    for (let i = 0; i < m.blobs.length && !bar.stopped; i++) {
+      bar.set(i, m.blobs.length, '개'); const [from, to] = m.blobs[i], u = await Zip.get(file, bk.ents.get('blobs/' + from)), type = Backup.kind(u); if (!type) throw Object.assign(new Error('format'), { code: 'format' });
+      done.push(to); await Store.write([['put', 'blobs', { id: to, type, buf: u.buffer }]]);
+    }
+    if (!bar.stopped) await Store.write([...m.folders.map(f => ['put', 'folders', f]), ...m.photos.map(p => ['put', 'photos', p]), ...m.cuts.map(c => ['put', 'cuts', c])]); // 레코드는 한꺼번에: 모두 들어가거나 하나도 안 들어간다
+  } catch (e) { console.warn(e); err = e; }
+  const stopped = bar.stopped; if (err || stopped) await undo(); try { localStorage.removeItem(JOURNAL); } catch (e) {} bar.end();
+  if (err) return info('백업을 불러오지 못했어요', (/quota/i.test(err.name + err.message) ? WHY.full : WHY[err.code] || WHY.damaged) + '\n불러오던 것은 모두 취소했고, 기존 자료는 그대로 있어요.');
+  if (stopped) return toast('불러오기를 취소했어요. 기존 자료는 그대로예요');
+  await go({ n: 'home' }); toast(`폴더 ${d.folders.length}개를 불러왔어요`);
+}
 const delCut = c => [['del', 'cuts', c.id], ['del', 'blobs', 'c' + c.id], ['del', 'blobs', 'o' + c.id]];
 const byOrder = (a, b) => a.order - b.order;
 
@@ -188,17 +242,7 @@ acts.zip = async () => {
     const stop = bar.stopped; const z = stop ? null : await zip(files); bar.end(); if (z) saveFile(z, `${F.f.name}.zip`);
   } catch (e) { console.error(e); bar.end(); info('ZIP을 만들지 못했어요', '컷 수를 줄여서 다시 시도해 주세요.'); }
 };
-// PNG·JPG는 이미 압축돼 있으므로 압축 없이 묶는다
-const CRC = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ c >>> 1 : c >>> 1; t[i] = c; } return t; })();
-async function zip(files) {
-  const parts = [], dir = [], d = new Date(), time = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1, day = d.getFullYear() - 1980 << 9 | d.getMonth() + 1 << 5 | d.getDate(); let off = 0, ds = 0;
-  for (const [name, blob] of files) {
-    const u = new Uint8Array(await blob.arrayBuffer()), nm = new TextEncoder().encode(name); let c = -1; for (let i = 0; i < u.length; i++) c = CRC[(c ^ u[i]) & 255] ^ c >>> 8; c = ~c >>> 0;
-    const head = (sig, central) => { const b = new DataView(new ArrayBuffer(central ? 46 : 30)); b.setUint32(0, sig, true); let o = 4; if (central) { b.setUint16(o, 20, true); o += 2; } for (const v of [20, 0x800, 0, time, day]) { b.setUint16(o, v, true); o += 2; } for (const v of [c, u.length, u.length]) { b.setUint32(o, v, true); o += 4; } b.setUint16(o, nm.length, true); if (central) b.setUint32(42, off, true); return b.buffer; };
-    parts.push(head(0x04034b50), nm, blob); dir.push(head(0x02014b50, 1), nm); off += 30 + nm.length + u.length; ds += 46 + nm.length;
-  }
-  const e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, ds, true); e.setUint32(16, off, true); return new Blob([...parts, ...dir, e.buffer], { type: 'application/zip' });
-}
+async function zip(files) { const z = Zip.writer(); for (const [n, b] of files) await z.add(n, b); return z.end(); }
 acts.tab = b => go({ n: 'folder', id: view.id, tab: b.dataset.t });
 acts.openPhoto = b => go({ n: 'edit', folder: view.id, photo: b.dataset.id });
 acts.pick = () => $('#pick').click(); acts.shoot = () => $('#shoot').click();
@@ -703,5 +747,5 @@ function bindStage(e) {
   st.addEventListener('gesturestart', x => x.preventDefault()); st.addEventListener('contextmenu', x => x.preventDefault());
 }
 
-Store.open().then(() => go({ n: 'home' }));
+Store.open().then(sweep).then(() => go({ n: 'home' }));
 })();
