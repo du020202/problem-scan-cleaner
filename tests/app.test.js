@@ -1,5 +1,5 @@
 /* 화면 흐름 검사: node tests/app.test.js <사진 폴더> <스크린샷 폴더> <묶음>
-   묶음: flow | persist | blocked | wide | m2 | m3 | ui | backup | real(직접 준비한 사진) */
+   묶음: flow | persist | blocked | wide | m2 | m3 | ui | backup | save | real(직접 준비한 사진) */
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const [, , FX, OUT, CASE] = process.argv, html = fs.readFileSync(path.join(__dirname, '../index.html')); let bad = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); if (!c) bad++; };
@@ -48,7 +48,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
       await a('boxDel').click(); ok(await boxes() === 2, '박스 삭제'); await a('undo').click(); await pg.waitForTimeout(150); ok(await boxes() === 3, '박스 삭제 되돌리기');
       await a('put').click(); await title('사진 2'); await idle(); ok((await db('cuts')).length === 3, '컷 3개 담고 다음 사진으로 이동');
       await tool('crop'); await clear(); await a('put').click(); await pg.locator('.card.cut').first().waitFor(); ok(await pg.locator('.card.cut').count() === 4, '컷 목록 4개'); await shot('7cuts'); await a('openCut').click(); await shot('8cut');
-      const [d] = await Promise.all([pg.waitForEvent('download'), m('PNG 저장').click()]); await d.saveAs(`${OUT}/cut.png`); ok(d.url().startsWith('blob:') && d.suggestedFilename() === '분수 1단원_컷 1.png' && fs.readFileSync(`${OUT}/cut.png`).slice(1, 4).toString() === 'PNG', 'blob: 다운로드 ' + d.suggestedFilename());
+      await m('저장').click(); const [d] = await Promise.all([pg.waitForEvent('download'), m('PNG').click()]); await d.saveAs(`${OUT}/cut.png`); ok(d.url().startsWith('blob:') && d.suggestedFilename() === '분수 1단원_컷 1.png' && fs.readFileSync(`${OUT}/cut.png`).slice(1, 4).toString() === 'PNG', 'blob: 다운로드 ' + d.suggestedFilename());
       await a('tab', '[data-t=photos]').click(); await a('openPhoto').click(); await idle(); const c0 = (await db('blobs')).find(b => b.id.startsWith('cc')).len;
       await tool('clean'); await a('adj', '[data-k=mode]').click(); await a('mode', '[data-k=bw]').click(); await idle(); await a('back').click(); await pg.locator('.card.photo').first().waitFor(); const cn = await db('cuts'); ok(cn.length === 4 && (await db('blobs')).find(b => b.id.startsWith('cc')).len !== c0, '보정을 바꾸고 나가면 컷 자동 갱신');
       await a('openPhoto').click(); await idle(); await tool('clean'); await a('applyAll').click(); await m('적용').click(); await pg.waitForTimeout(300); await a('back').click(); await a('rebuild').click(); await pg.waitForFunction(() => !document.querySelector('[data-a=rebuild]') && !document.querySelector('.modal')); ok((await db('photos')).every(p => p.filter.mode === 'bw' && p.rev === p.cutsRev), '모든 사진에 적용 + 컷 다시 만들기');
@@ -78,7 +78,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
       await tool('crop'); await pg.waitForFunction(() => document.querySelectorAll('.over .tag').length === 6); ok(true, '자동 박스 6개'); await shot('5boxes'); await pickBox(0); await shot('5boxbar'); await a('boxMerge').click(); ok(await boxes() === 5, '다음과 합치기'); await a('boxSplit').click(); ok(await boxes() === 6, '나누기');
       await a('put').click(); await title('사진 2'); await idle(); await a('done').click(); await pg.locator('.card.cut').nth(5).waitFor(); ok(true, '박스가 없는 사진에서 완료를 누르면 폴더로');
       await a('ckAll').click(); ok(await pg.locator('.card.sel').count() === 6, '전체 선택'); await pg.locator('[data-a=ck]').first().click(); await pg.locator('[data-a=ck]').nth(1).click(); ok(await pg.locator('.card.sel').count() === 4, '개별 선택 해제'); await shot('6select');
-      await a('cutsMenu').click(); await m('ZIP으로 저장').click(); const [d] = await Promise.all([pg.waitForEvent('download'), m('깨끗본 + 원본').click()]); await d.saveAs(`${OUT}/cuts.zip`); ok(d.suggestedFilename() === '분수.zip', 'ZIP 저장'); await pg.waitForTimeout(200);
+      await a('saveCuts').click(); await pg.locator('.modal [data-orig]').check(); const [d] = await Promise.all([pg.waitForEvent('download'), m('PNG').click()]); await d.saveAs(`${OUT}/cuts.zip`); ok(d.suggestedFilename() === '분수.zip', 'ZIP 저장'); await pg.waitForTimeout(200);
       await a('cutsMenu').click(); await m('다른 폴더로').click(); await m('받을 폴더').click(); await pg.waitForFunction(() => document.querySelectorAll('.card.cut').length === 2); const cs = await db('cuts'); ok(cs.filter(c => !c.photoId).length === 4 && cs.length === 6 && (await db('blobs')).filter(b => /^[co]/.test(b.id)).length === 12, '다른 폴더로 옮기기');
       await a('openCut').click(); await m('뒤로 옮기기').click(); await pg.waitForFunction(() => document.querySelector('.card.cut b').textContent === '컷 2'); ok(true, '컷 순서 바꾸기');
       await a('ckAll').click(); await a('cutsMenu').click(); await m('컷 삭제').click(); await pg.locator('.modal h2', { hasText: '삭제할까요' }).waitFor(); await m('삭제').click(); await pg.waitForFunction(() => !document.querySelector('.card.cut')); ok((await db('cuts')).length === 4, '선택한 컷 삭제');
@@ -91,7 +91,7 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
       }
       await pg.locator('.card.cut').first().waitFor(); const n = await pg.locator('.card.cut').count(); ok((await db('cuts')).every(c => c.th > 10), '컷마다 글자 높이 저장'); await a('ckAll').click(); await a('out').click(); await pg.locator('.pg').first().waitFor(); await pg.waitForTimeout(400); await shot('1out');
       const count = () => pg.evaluate(() => [document.querySelectorAll('.sheets .pg').length, new Set([...document.querySelectorAll('.sheets img[data-t=cut]')].map(i => i.dataset.i)).size]);
-      const save = async f => { const [d] = await Promise.all([pg.waitForEvent('download'), a('pdf').click()]); await d.saveAs(`${OUT}/${f}.pdf`); await pg.waitForFunction(() => !document.querySelector('.modal')); return d.suggestedFilename(); };
+      const save = async f => { await a('saveOut').click(); const [d] = await Promise.all([pg.waitForEvent('download'), m('PDF').click()]); await d.saveAs(`${OUT}/${f}.pdf`); await pg.waitForFunction(() => !document.querySelector('.modal')); return d.suggestedFilename(); };
       const c2 = await count(); ok(c2[1] === n, `2열: ${c2[0]}쪽에 컷 ${n}개 모두`); ok(await save('two') === '분수 1단원.pdf', 'PDF 저장 파일 이름');
       await pg.locator('[data-k=orig]').click(); await pg.locator('[data-k=num]').click(); await a('opt', '[data-k=cols][data-v="1"]').click(); await pg.locator('[data-title]').fill('12월 24일 오답 <복습>'); await pg.waitForTimeout(400); const c1 = await count(); ok(c1[0] > c2[0] && c1[1] === n, `1열+원본: ${c1[0]}쪽`); await shot('2one'); await save('one');
       // 인쇄: 준비된 인쇄 영역을 실제 인쇄 결과로 뽑아 비교한다
@@ -222,6 +222,39 @@ const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + CASE + ': ' + m); i
       const one = await pg.evaluate(async b => { const f = new File([Uint8Array.from(atob(b), c => c.charCodeAt(0))], 'b.zip'), o = await Backup.open(f); return [o.data.folders.length, o.ents.size]; }, fs.readFileSync(`${OUT}/backup-one.zip`).toString('base64')); ok(one[0] === 1, `고른 폴더만 백업 (폴더 ${one[0]}개, 파일 ${one[1]}개)`);
       await pg.evaluate(() => new Promise(k => { localStorage.setItem('psc-backup-at', String(Date.now() - 9 * 864e5)); const q = indexedDB.open('problem-scan-cleaner'); q.onsuccess = () => { const t = q.result.transaction('folders', 'readwrite'), s = t.objectStore('folders'); s.getAll().onsuccess = e => e.target.result.forEach(f => s.put({ ...f, backedAt: Date.now() - 9 * 864e5, updated: Date.now() })); t.oncomplete = () => { q.result.close(); k(); }; }; }));
       await pg.reload(); await pg.locator('.remind').waitFor(); const rm = await pg.locator('.remind span').textContent(); ok(/백업한 지 9일/.test(rm), '7일 넘게 백업하지 않은 새 작업을 한 줄로 알림: ' + rm); await shot('9remind');
+    } else if (CASE === 'save') {
+      // 저장 버튼 하나 → 형식 선택: PNG / JPG / Word, 출력 화면은 PDF / JPG / Word
+      const { execFileSync } = require('child_process');
+      await start(); await pg.goto(url); await mk('분수 1단원'); await up(['p1.jpg', 'p2.jpg']);
+      for (let i = 0; i < 2; i++) { await title(`사진 ${i + 1}`); await idle(); await tool('crop'); await pg.waitForFunction(() => document.querySelectorAll('.over .tag').length === 6); await a('put').click(); }
+      await pg.locator('.card.cut').nth(11).waitFor();
+      const dl = async (btn, f) => { const [d] = await Promise.all([pg.waitForEvent('download'), m(btn).click()]); const p = `${OUT}/save-${f}`; await d.saveAs(p); await pg.waitForFunction(() => !document.querySelector('.modal')); return { name: d.suggestedFilename(), buf: fs.readFileSync(p), path: p, blob: d.url().startsWith('blob:') }; };
+      const jpg = b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff, png = b => b.subarray(1, 4).toString() === 'PNG';
+      const dim = b => pg.evaluate(async s => { const i = await createImageBitmap(new Blob([Uint8Array.from(atob(s), c => c.charCodeAt(0))])); return [i.width, i.height]; }, b.toString('base64'));
+      const unzip = b => pg.evaluate(async s => { const f = new File([Uint8Array.from(atob(s), c => c.charCodeAt(0))], 'a.zip'), out = []; for (const [n, e] of await Zip.read(f)) { const u = await Zip.get(f, e); out.push([n, u[0] === 0xff && u[1] === 0xd8 ? 'jpg' : u[1] === 0x50 && u[2] === 0x4e ? 'png' : '?', u.length]); } return out; }, b.toString('base64'));
+      const docx = p => JSON.parse(execFileSync(process.env.PY || 'python3', ['-I', `${__dirname}/docx_check.py`, p], { encoding: 'utf8' }));
+      const formats = () => pg.locator('.modal .acts .btn').allTextContents(), main = () => pg.locator('.modal .acts .btn.p').textContent();
+      // 컷 하나
+      await a('openCut').click(); await m('저장').click(); ok((await formats()).join('|') === 'PNG (가장 선명)|JPG (용량 작게)|Word 문서 (.docx)|취소' && /PNG/.test(await main()), '컷 저장: 형식 선택 PNG / JPG / Word'); await shot('1cut');
+      let r = await dl('JPG', 'cut.jpg'); const cut0 = (await db('cuts')).sort((x, y) => x.order - y.order)[0], dj = await dim(r.buf); ok(r.blob && r.name === '분수 1단원_컷 1.jpg' && jpg(r.buf) && dj[0] === cut0.w && dj[1] === cut0.h, `컷 JPG: ${r.name} ${dj.join('×')}`);
+      await a('openCut').click(); await m('저장').click(); ok(/JPG/.test(await main()), '마지막으로 고른 형식(JPG)을 기억'); r = await dl('PNG', 'cut.png'); ok(r.name === '분수 1단원_컷 1.png' && png(r.buf), '컷 PNG: ' + r.name);
+      await a('openCut').click(); await m('저장').click(); r = await dl('Word', 'cut.docx'); let w = docx(r.path); ok(r.name === '분수 1단원_컷 1.docx' && w.zip_ok && w.images === 1 && w.text.includes('1번') && w.text.some(t => t.startsWith('분수 1단원')), `컷 Word: ${r.name}, 그림 ${w.images}개`);
+      // 컷 여러 개
+      await a('ckAll').click(); await shot('2bar'); await a('saveCuts').click(); await pg.locator('.modal [data-orig]').waitFor(); ok(/Word/.test(await main()), '여러 컷 저장에서도 마지막 형식 기억'); await shot('3multi');
+      r = await dl('JPG', 'cuts-jpg.zip'); let zf = await unzip(r.buf); ok(r.name === '분수 1단원.zip' && zf.length === 12 && zf.every(f => /^\d\d_컷 \d+\.jpg$/.test(f[0]) && f[1] === 'jpg'), `컷 12개 JPG → ZIP 하나 (${zf.length}개, ${zf[0][0]})`);
+      await a('saveCuts').click(); await pg.locator('.modal [data-orig]').check(); r = await dl('PNG', 'cuts-png.zip'); zf = await unzip(r.buf); ok(zf.length === 24 && zf.filter(f => /^깨끗본\/.*\.png$/.test(f[0]) && f[1] === 'png').length === 12 && zf.filter(f => /^원본\/.*\.jpg$/.test(f[0]) && f[1] === 'jpg').length === 12, 'PNG + 원본 → ZIP 하나에 깨끗본 12 · 원본 12');
+      await a('saveCuts').click(); ok(await pg.locator('.modal [data-orig]').isChecked(), '원본 함께 담기 선택도 기억'); await pg.locator('.modal [data-orig]').uncheck(); r = await dl('Word', 'cuts.docx'); w = docx(r.path);
+      ok(r.name === '분수 1단원.docx' && w.zip_ok && w.images === 12 && w.media.length === 12 && w.page_mm.join() === '210,297' && w.one_pic_per_para, `Word: A4 ${w.page_mm.join('×')}mm, 그림 ${w.images}개가 각각 한 문단`);
+      ok(w.text[0].startsWith('분수 1단원') && /날짜/.test(w.text[0]) && /이름/.test(w.text[0]) && Array.from({ length: 12 }, (_, i) => `${i + 1}번`).every(t => w.text.includes(t)) && w.title === '분수 1단원', 'Word: 한글 제목, 날짜·이름 칸, 문제 번호 1~12번'); ok(w.max_h_mm <= 235 && w.max_w_mm <= 186 && w.num_keeps_next >= 12, `Word: 그림 최대 ${w.max_w_mm}×${w.max_h_mm}mm(쪽 안에 들어감), 번호는 그림과 같은 쪽에 묶임`);
+      // 출력 화면
+      await a('out').click(); await pg.locator('.pg').first().waitFor(); await pg.waitForTimeout(300); const pages = () => pg.locator('.sheets .pg').count();
+      await a('saveOut').click(); ok((await formats()).join('|') === 'PDF|JPG (한 쪽이 한 장)|Word 문서 (.docx)|취소', '출력 저장: 형식 선택 PDF / JPG / Word'); await shot('4out');
+      const n2 = await pages(); r = await dl('JPG', 'pages.zip'); if (n2 > 1) { zf = await unzip(r.buf); ok(r.name === '분수 1단원_JPG.zip' && zf.length === n2 && zf.every(f => f[1] === 'jpg'), `출력 JPG: ${n2}쪽 → ZIP 하나에 ${zf.length}장`); } else ok(false, '2쪽 이상이어야 함');
+      await a('opt', '[data-k=cols][data-v="1"]').click(); await pg.waitForTimeout(200); const n1 = await pages(); await a('saveOut').click(); ok(/JPG/.test(await main()), '출력 저장도 마지막 형식 기억'); r = await dl('PDF', 'out.pdf'); ok(r.name === '분수 1단원.pdf' && r.buf.subarray(0, 5).toString() === '%PDF-' && (r.buf.toString('latin1').match(/\/Type\s*\/Page[^s]/g) || []).length === n1, `출력 PDF: ${n1}쪽`);
+      await pg.locator('[data-title]').fill('2학기 <분수> & 소수'); await pg.waitForTimeout(400); await a('flag', '[data-k=orig]').click(); await a('saveOut').click(); r = await dl('Word', 'out.docx'); w = docx(r.path);
+      ok(r.name === '2학기 -분수- & 소수.docx' && w.cols === 1 && w.images === 24 && w.text[0].startsWith('2학기 <분수> & 소수') && w.text.includes('원본') && w.text.includes('12번 원본'), `출력 Word: 1열, 특수문자 제목 "${w.text[0].split('\t')[0]}", 원본 포함 그림 ${w.images}개`);
+      await a('flag', '[data-k=orig]').click(); await a('back').click(); await pg.locator('.card.cut').first().waitFor(); await a('ckAll').click(); await a('ck').click(); await a('out').click(); await pg.locator('.pg').first().waitFor(); await pg.waitForTimeout(300);
+      await a('saveOut').click(); r = await dl('JPG', 'page.jpg'); const dp = await dim(r.buf); ok(await pages() === 1 && /\.jpg$/.test(r.name) && jpg(r.buf) && dp.join() === '1654,2339', `출력 JPG 한 쪽: ${r.name} ${dp.join('×')} (A4 200dpi)`);
     } else if (CASE === 'real') {
       await start(); await pg.goto(url); const fs2 = fs.readdirSync(FX).filter(f => /\.jpe?g$/.test(f)); await up(fs2); await title('사진 1'); await idle();
       for (let i = 0; i < fs2.length; i++) {

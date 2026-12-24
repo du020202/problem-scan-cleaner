@@ -212,7 +212,7 @@ views.folder = async v => {
     + (cards.length ? `<div class="grid">${cards.join('')}</div>` : tab === 'photos' ? `<div class="empty"><h2>사진을 올려 주세요</h2><p>여러 장을 한 번에 고르거나, 이어서 촬영할 수 있어요.</p></div>` : `<div class="empty"><h2>아직 담은 컷이 없어요</h2><p>${F.photos.length ? '사진을 열어 문제를 자르면 여기에 모입니다.' : '먼저 사진을 올려 주세요.'}</p></div>`)
     + `<div style="margin-top:22px">${badge}</div></div></main>` + (tab === 'cuts' && F.cuts.length ? '<div class="bar" id="cutbar"></div>' : `<div class="bar"><button class="btn" data-a="shoot">${ic('camera')}촬영</button><button class="btn p" data-a="pick">${ic('image')}사진 선택</button></div>`); cutbar();
 };
-function cutbar() { const b = $('#cutbar'), n = picked.size, all = n === F.cuts.length; if (b) b.innerHTML = `<button class="btn" data-a="ckAll">${all ? '선택 해제' : '전체 선택'}</button>${n ? `<button class="btn ib2" data-a="cutsMenu" aria-label="선택한 컷 메뉴">${ic('dots')}</button>` : ''}<button class="btn p" data-a="out" ${n ? '' : 'disabled'}>${ic('print')}${n ? `${n}개 ` : ''}출력</button>`; }
+function cutbar() { const b = $('#cutbar'), n = picked.size, all = n === F.cuts.length; if (b) b.innerHTML = `<button class="btn" data-a="ckAll">${all ? '선택 해제' : '전체 선택'}</button>${n ? `<button class="btn ib2" data-a="cutsMenu" aria-label="선택한 컷 메뉴">${ic('dots')}</button>` : ''}<button class="btn" data-a="saveCuts" ${n ? '' : 'disabled'}>${ic('file')}저장</button><button class="btn p" data-a="out" ${n ? '' : 'disabled'}>${ic('print')}${n ? `${n}개 ` : ''}출력</button>`; }
 const ckDraw = () => { document.querySelectorAll('.ck').forEach(b => { const on = picked.has(b.dataset.id); b.setAttribute('aria-checked', on); b.parentNode.classList.toggle('sel', on); }); cutbar(); };
 acts.ck = b => { const i = b.dataset.id; picked.has(i) ? picked.delete(i) : picked.add(i); ckDraw(); };
 acts.ckAll = () => { const all = picked.size === F.cuts.length; picked.clear(); if (!all) F.cuts.forEach(c => picked.add(c.id)); ckDraw(); };
@@ -220,8 +220,7 @@ const chosen = () => F.cuts.filter(c => picked.has(c.id));
 // 컷을 없애거나 옮길 때 사진의 박스도 함께 정리해, 다음에 담을 때 되살아나지 않게 한다
 function dropBoxes(l) { const ops = []; for (const p of F.photos) { const n = p.boxes.filter(b => !l.some(c => c.id === 'c' + b.id)); if (n.length !== p.boxes.length) { p.boxes = n; ops.push(['put', 'photos', p]); } } return ops; }
 acts.cutsMenu = async () => {
-  const l = chosen(), v = await ask({ title: `컷 ${l.length}개`, vertical: true, acts: [['ZIP으로 저장', 'zip'], ['다른 폴더로 옮기기', 'mv'], ['컷 삭제', 'del', 'd'], ['닫기', null]] });
-  if (v === 'zip') return acts.zip();
+  const l = chosen(), v = await ask({ title: `컷 ${l.length}개`, vertical: true, acts: [['다른 폴더로 옮기기', 'mv'], ['컷 삭제', 'del', 'd'], ['닫기', null]] });
   try {
     if (v === 'del') { if (!await sure(`컷 ${l.length}개를 삭제할까요?`, '사진은 그대로 남아 있어 다시 자를 수 있어요.', '삭제')) return; await Store.write([...l.flatMap(delCut), ...dropBoxes(l)]); toast(`컷 ${l.length}개를 삭제했어요`); }
     else if (v === 'mv') {
@@ -234,14 +233,43 @@ acts.cutsMenu = async () => {
     picked.clear(); go(view);
   } catch (e) { saveFailed(e); }
 };
-acts.zip = async () => {
-  const l = chosen(), v = await ask({ title: `컷 ${l.length}개를 ZIP으로 저장`, vertical: true, acts: [['깨끗본만', 1, 'p'], ['깨끗본 + 원본', 2], ['취소', null]] }); if (!v) return;
-  const bar = progress('파일을 묶는 중'), files = [];
+/* ---------- 저장: 버튼 하나, 누르면 형식 선택 ---------- */
+// 마지막으로 고른 형식을 기억해 다음에 맨 위 강조 버튼으로 보여 준다
+async function pickFormat(key, title, list, withOrig) {
+  const k = 'psc-fmt-' + key, last = list.some(x => x[1] === pref(k)) ? pref(k) : list[0][1]; let box = null;
+  const v = await ask({ title, vertical: true, html: withOrig ? `<label class="chk1"><input type="checkbox" data-orig ${pref('psc-fmt-orig') === '1' ? 'checked' : ''}><span>원본 사진도 함께 담기</span></label>` : '', acts: [...list.map(([t, x]) => [t, x, x === last ? 'p' : '']), ['취소', null]], onOpen: d => box = d });
+  if (!v) return null; pref(k, v); const c = withOrig && $('[data-orig]', box), orig = !!(c && c.checked); if (c) pref('psc-fmt-orig', orig ? '1' : '0'); return { fmt: v, orig };
+}
+const CUT_FORMATS = [['PNG (가장 선명)', 'png'], ['JPG (용량 작게)', 'jpg'], ['Word 문서 (.docx)', 'docx']];
+const OUT_FORMATS = [['PDF', 'pdf'], ['JPG (한 쪽이 한 장)', 'jpg'], ['Word 문서 (.docx)', 'docx']];
+async function toJpg(blob, max = 4096) { if (blob.type === 'image/jpeg') return blob; const im = await decode(blob), c = draw(im, im.naturalWidth, im.naturalHeight, max), x = c.getContext('2d'); x.globalCompositeOperation = 'destination-over'; x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); const b = await toBlob(c, 'image/jpeg', .92); free(c); im.src = ''; return b; }
+const outOpts = () => { let saved = {}; try { saved = JSON.parse(pref('psc-out')) || {}; } catch (e) {} return { ...OPT, ...saved }; };
+const today = () => { const d = new Date(); return `${d.getFullYear()}. ${d.getMonth() + 1}. ${d.getDate()}.`; };
+// 컷 여러 개: PNG·JPG는 ZIP 하나(한 개면 그 파일 그대로), Word는 문서 하나
+async function saveCutFiles(l, fmt, orig, base) {
+  if (fmt === 'docx') return saveDocx(l, { ...outOpts(), title: base, orig }, base);
+  const bar = progress('파일을 만드는 중'), files = [], pad = String(l.length).length, one = l.length === 1;
   try {
-    for (let i = 0; i < l.length && !bar.stopped; i++) { bar.set(i, l.length); const n = `${String(i + 1).padStart(String(l.length).length, '0')}_${safe(l[i].name)}`; files.push([`${v > 1 ? '깨끗본/' : ''}${n}.png`, await Store.blob('c' + l[i].id)]); if (v > 1) files.push([`원본/${n}.jpg`, await Store.blob('o' + l[i].id)]); }
-    const stop = bar.stopped; const z = stop ? null : await zip(files); bar.end(); if (z) saveFile(z, `${F.f.name}.zip`);
-  } catch (e) { console.error(e); bar.end(); info('ZIP을 만들지 못했어요', '컷 수를 줄여서 다시 시도해 주세요.'); }
-};
+    for (let i = 0; i < l.length && !bar.stopped; i++) {
+      bar.set(i, l.length, '개'); const n = one ? `${safe(base)}_${safe(l[i].name)}` : `${String(i + 1).padStart(pad, '0')}_${safe(l[i].name)}`, a = await Store.blob('c' + l[i].id);
+      files.push([`${orig && !one ? '깨끗본/' : ''}${n}.${fmt}`, fmt === 'jpg' ? await toJpg(a) : a]); if (orig) files.push([one ? `${n}_원본.jpg` : `원본/${n}.jpg`, await Store.blob('o' + l[i].id)]);
+    }
+    if (bar.stopped) return bar.end(); if (files.length === 1) { bar.end(); return saveFile(files[0][1], files[0][0]); }
+    const z = await zip(files); bar.end(); saveFile(z, `${base}.zip`);
+  } catch (e) { console.error(e); bar.end(); info('저장하지 못했어요', '컷 수를 줄여서 다시 시도해 주세요.'); }
+}
+// Word: 그림 크기는 A4 배치와 같은 규칙(글자 크기 맞춤)으로 정한다
+async function saveDocx(l, o, base) {
+  const bar = progress('Word 문서를 만드는 중');
+  try {
+    const cols = o.cols === 1 ? 1 : 2, size = new Map(); layoutPages(l, { cols, size: o.size, space: 0 }).forEach(p => p.items.forEach(t => { if (t.t === 'cut') size.set(t.i, [t.w, t.h]); }));
+    const fit = i => { let [w, h] = size.get(i); if (h > 235) { w *= 235 / h; h = 235; } return { w, h }; }, items = [], origs = [];
+    for (let i = 0; i < l.length; i++) { items.push({ num: i + 1, ...fit(i), blob: await Store.blob('c' + l[i].id), text: o.text && l[i].text || '' }); if (o.orig) origs.push({ num: i + 1, ...fit(i), blob: await Store.blob('o' + l[i].id) }); }
+    const out = await Docx.build({ title: o.title, name: o.name, cols, space: o.space, date: o.name ? '' : today() }, items, origs, Zip, (i, n) => { bar.set(i, n, '개'); return !bar.stopped; });
+    bar.end(); if (out) saveFile(out, `${base}.docx`);
+  } catch (e) { console.error(e); bar.end(); info('Word 문서를 만들지 못했어요', '컷 수를 줄여서 다시 시도해 주세요.'); }
+}
+acts.saveCuts = async () => { const l = chosen(); if (!l.length) return; const r = await pickFormat('cut', `컷 ${l.length}개 저장`, CUT_FORMATS, true); if (r) saveCutFiles(l, r.fmt, r.orig, F.f.name); };
 async function zip(files) { const z = Zip.writer(); for (const [n, b] of files) await z.add(n, b); return z.end(); }
 acts.tab = b => go({ n: 'folder', id: view.id, tab: b.dataset.t });
 acts.openPhoto = b => go({ n: 'edit', folder: view.id, photo: b.dataset.id });
@@ -319,14 +347,16 @@ acts.rebuild = async () => {
 acts.openCut = async b => {
   const c = F.cuts.find(c => c.id === b.dataset.id), at = F.cuts.indexOf(c), [a, o] = await Promise.all([Store.blob('c' + c.id), Store.blob('o' + c.id)]), ua = URL.createObjectURL(a), uo = URL.createObjectURL(o); let orig = false;
   const v = await ask({ title: c.name, vertical: true, html: `<div class="seg"><button data-o="1" aria-pressed="false">원본</button><button data-o="" aria-pressed="true">깨끗본</button></div><img class="shot" alt="${esc(c.name)}" src="${ua}">`,
-    acts: [['PNG 저장', 'save', 'p'], ['이름 바꾸기', 'name'], ...(at ? [['앞으로 옮기기', -1]] : []), ...(at < F.cuts.length - 1 ? [['뒤로 옮기기', 1]] : []), ['컷 삭제', 'del', 'd'], ['닫기', null]],
+    acts: [['저장', 'save', 'p'], ['이름 바꾸기', 'name'], ...(at ? [['앞으로 옮기기', -1]] : []), ...(at < F.cuts.length - 1 ? [['뒤로 옮기기', 1]] : []), ['컷 삭제', 'del', 'd'], ['닫기', null]],
     onOpen: d => d.querySelectorAll('[data-o]').forEach(x => x.onclick = () => { orig = !!x.dataset.o; $('.shot', d).src = orig ? uo : ua; d.querySelectorAll('[data-o]').forEach(y => y.setAttribute('aria-pressed', y === x)); }) });
   URL.revokeObjectURL(uo); URL.revokeObjectURL(ua);
   try {
     if (v === 1 || v === -1) { const n = F.cuts[at + v], k = c.order; c.order = n.order; n.order = k; await Store.write([['put', 'cuts', c], ['put', 'cuts', n]]); go(view); }
     else if (v === 'save') {
-      let blob = a; if (orig) { const im = await decode(o), k = draw(im, im.naturalWidth, im.naturalHeight, 4096); blob = await toBlob(k, 'image/png'); free(k); }
-      saveFile(blob, `${F.f.name}_${c.name}${orig ? '_원본' : ''}.png`);
+      const r = await pickFormat('cut', `${c.name} 저장`, CUT_FORMATS); if (!r) return;
+      if (r.fmt === 'docx') return saveDocx([c], { ...outOpts(), title: F.f.name, orig }, `${F.f.name}_${c.name}`);
+      let blob = orig ? o : a; if (orig && r.fmt === 'png') { const im = await decode(o), k = draw(im, im.naturalWidth, im.naturalHeight, 4096); blob = await toBlob(k, 'image/png'); free(k); } else if (r.fmt === 'jpg') blob = await toJpg(blob);
+      saveFile(blob, `${F.f.name}_${c.name}${orig ? '_원본' : ''}.${r.fmt}`);
     } else if (v === 'name') { const r = await ask({ title: '컷 이름 바꾸기', input: c.name, acts: [['취소', null], ['저장', true, 'p']] }); if (r && r.text) { c.name = r.text; await Store.write([['put', 'cuts', c]]); go(view); } }
     else if (v === 'del' && await sure(`${c.name}을 삭제할까요?`, '사진은 그대로 남아 있어 다시 자를 수 있어요.', '삭제')) {
       await Store.write([...delCut(c), ...dropBoxes([c])]); go(view);
@@ -349,7 +379,7 @@ views.out = async v => {
   await loadFolder(v.id); const l = chosen(); if (!F.f || !l.length) return views.folder(view = { n: 'folder', id: v.id, tab: 'cuts' });
   let saved = {}; try { saved = JSON.parse(pref('psc-out')) || {}; } catch (e) {}
   O = { cuts: l, o: { ...OPT, ...saved, title: F.f.name }, url: new Map() };
-  app.innerHTML = topbar('출력', true) + `<div class="work"><div class="sheets" tabindex="0" aria-label="A4 미리보기"></div><div class="panel"></div><div class="bar"><button class="btn" data-a="print">${ic('print')}인쇄</button><button class="btn p" data-a="pdf">${ic('file')}PDF 저장</button></div></div>`;
+  app.innerHTML = topbar('출력', true) + `<div class="work"><div class="sheets" tabindex="0" aria-label="A4 미리보기"></div><div class="panel"></div><div class="bar"><button class="btn" data-a="print">${ic('print')}인쇄</button><button class="btn p" data-a="saveOut">${ic('file')}저장</button></div></div>`;
   const o = O.o, seg = (k, t, l) => `<div class="opt"><span>${t}</span><div class="seg" role="group" aria-label="${t}">${l.map(([x, n]) => `<button data-a="opt" data-k="${k}" data-v="${x}" aria-pressed="${o[k] === x}">${n}</button>`).join('')}</div></div>`;
   $('.panel').innerHTML = seg('cols', '배치', [[1, '1열'], [2, '2열']]) + seg('space', '풀이 여백', [[0, '없음'], [40, '보통'], [80, '넓게']]) + seg('size', '글자 크기', [[.85, '작게'], [1, '보통'], [1.2, '크게']])
     + `<label class="opt"><span>제목</span><input type="text" maxlength="40" data-title value="${esc(o.title)}" placeholder="제목 없음"></label><div class="row">${[['name', '날짜·이름 칸'], ['num', '새 번호'], ['orig', '원본 포함']].map(([k, t]) => `<button class="btn s tog" data-a="flag" data-k="${k}" aria-pressed="${o[k]}">${ic('check')}${t}</button>`).join('')}</div>`;
@@ -387,6 +417,21 @@ acts.pdf = async () => {
     bar.end(); if (r) saveFile(r, `${me.o.title || F.f.name}.pdf`);
   } catch (e) { console.error(e); bar.end(); info('PDF를 만들지 못했어요', '컷 수를 줄여서 다시 시도해 주세요.'); }
 };
+acts.saveOut = async () => { const r = await pickFormat('out', '어떤 형식으로 저장할까요?', OUT_FORMATS); if (!r || !O) return; if (r.fmt === 'pdf') return acts.pdf(); if (r.fmt === 'jpg') return savePages(); clearTimeout(O.t); relay(); saveDocx(O.cuts, O.o, O.o.title || F.f.name); };
+// A4 한 쪽을 200dpi JPG 한 장으로. 여러 쪽이면 ZIP 하나
+async function savePages() {
+  clearTimeout(O.t); relay(); const me = O, base = me.o.title || F.f.name, bar = progress('JPG를 만드는 중'), k = 200 / 25.4, files = [];
+  try {
+    await document.fonts.load('700 20px "Pretendard UI"').catch(() => {});
+    for (let i = 0; i < me.pages.length && !bar.stopped; i++) {
+      bar.set(i, me.pages.length, '쪽'); const p = me.pages[i], c = mkCanvas(Math.round(210 * k), Math.round(297 * k)), x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high';
+      if (p.line) { x.fillStyle = '#ccc'; x.fillRect(Math.round(105 * k), p.top * k, 2, (297 - 14 - p.top) * k); }
+      for (const t of p.items) { if (t.i === undefined) { const tc = textCanvas(t); x.drawImage(tc, t.x * k, t.y * k, t.w * k, t.h * k); free(tc); } else { const im = await decode(await Store.blob((t.t === 'cut' ? 'c' : 'o') + me.cuts[t.i].id)); x.drawImage(im, t.x * k, t.y * k, t.w * k, t.h * k); im.src = ''; } }
+      files.push([`${safe(base)}_${String(i + 1).padStart(String(me.pages.length).length, '0')}.jpg`, await toBlob(c, 'image/jpeg', .92)]); free(c);
+    }
+    if (bar.stopped) return bar.end(); const out = files.length === 1 ? files[0][1] : await zip(files); bar.end(); saveFile(out, files.length === 1 ? `${base}.jpg` : `${base}_JPG.zip`);
+  } catch (e) { console.error(e); bar.end(); info('JPG를 만들지 못했어요', '컷 수를 줄여서 다시 시도해 주세요.'); }
+}
 let printed = 0; addEventListener('beforeprint', () => printed = 1);
 acts.print = async () => {
   clearTimeout(O.t); relay(); const me = O, toPdf = async () => { if (O !== me) return; if (await ask({ title: '이 앱에서는 바로 인쇄할 수 없어요', text: 'PDF로 저장한 뒤 열어서 인쇄해 주세요. 지금 보이는 배치 그대로 저장됩니다.', acts: [['닫기', null], ['PDF 저장', true, 'p']] }) && O === me) acts.pdf(); };

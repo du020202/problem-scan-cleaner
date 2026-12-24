@@ -168,3 +168,5 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .chk input{width:22px;height:22px;flex:none;accent-color:var(--pri)}.chk span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .remind{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--sub);margin-top:10px}.remind span{flex:1}.remind button{min-height:44px;padding:0 12px;font-weight:700;color:var(--pri);white-space:nowrap}
 .foot .bk{flex:none;min-width:0}
+
+.chk1{display:flex;align-items:center;gap:12px;min-height:48px;margin:4px 0 2px}.chk1 input{width:22px;height:22px;flex:none;accent-color:var(--pri)}

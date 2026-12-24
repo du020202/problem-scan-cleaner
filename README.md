@@ -13,6 +13,7 @@ python3 build.py
 - `src/engine.js`: 모서리 감지, 원근 보정, 정리 필터 (DOM을 쓰지 않아 Worker에서 실행)
 - `src/store.js`: IndexedDB 저장소
 - `src/backup.js`: 백업 파일(무압축 ZIP) 읽기·쓰기와 형식 검사
+- `src/docx.js`: Word 문서(.docx) 만들기
 - `src/app.js`, `src/app.css`, `src/index.tmpl.html`: 화면
 - `tests/`: 합성 시험지로 하는 검사 (Playwright 필요)
 
@@ -21,8 +22,10 @@ python3 build.py
 node tests/engine.test.js
 node tests/fixtures.js /tmp/fx
 mkdir -p /tmp/shots
-node tests/app.test.js /tmp/fx /tmp/shots flow   # flow | persist | blocked | wide | m2 | m3 | ui | backup
+node tests/app.test.js /tmp/fx /tmp/shots flow   # flow | persist | blocked | wide | m2 | m3 | ui | backup | save
 ```
+
+`save` 묶음은 저장한 .docx를 `python-docx`로 열어 봅니다(`pip install python-docx`, 다른 파이썬을 쓰려면 `PY=경로`).
 
 ## 진행 상황
 - [x] M1: 폴더, 업로드·촬영, 보정, 지우개, 수동 박스, PNG 저장
@@ -30,7 +33,7 @@ node tests/app.test.js /tmp/fx /tmp/shots flow   # flow | persist | blocked | wi
 - [x] M3: A4 자동 배치(1열·2열, 풀이 여백, 원본 포함), 인쇄, PDF 저장
 - [x] 편집 화면 개편: 홈에서 바로 올리기, 도구 한 줄, 모든 도구에 실행 취소
 - [x] 백업과 복원: `문제스캔_백업_날짜.zip` 하나로 내보내고, 기존 자료에 추가로 불러오기
-- [ ] JPG·Word 저장
+- [x] JPG·Word 저장: 저장 버튼 하나에서 형식 선택(PNG / JPG / Word, 출력 화면은 PDF / JPG / Word)
 - [ ] 글자 인식과 TXT 저장
 
 ## 백업 파일 형식 (버전 1)
